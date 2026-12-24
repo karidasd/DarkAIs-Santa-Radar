@@ -282,8 +282,15 @@ def main() -> None:
         res = analyze_santa_rally(close, {**meta, "ticker": sym})
         rally_results.append(res)
 
-    log.info("Scanning seasonal SANTA/XMAS memecoins via DexScreener...")
-    memes = scan_santa_memecoins(limit=30)
+    now_utc = datetime.now(timezone.utc)
+    in_crypto_window = (now_utc.month == 12 and now_utc.day >= 22) or (now_utc.month == 1 and now_utc.day <= 7)
+    if in_crypto_window:
+        log.info("Inside Dec 22 - Jan 7 window: scanning seasonal SANTA/XMAS memecoins via DexScreener...")
+        memes = scan_santa_memecoins(limit=30)
+    else:
+        log.info("Outside Dec 22 - Jan 7 window: preserving archived memecoin snapshot.")
+        prev = json.loads(OUT_PATH.read_text(encoding="utf-8")) if OUT_PATH.exists() else {}
+        memes = (prev.get("memecoins") or {}).get("tokens") or []
     high_risk_pct = round(sum(1 for m in memes if m["rug_score"] >= 50) / max(1, len(memes)) * 100.0, 1)
     red_24h_pct = round(sum(1 for m in memes if (m["change_24h"] or 0) < 0) / max(1, len(memes)) * 100.0, 1)
 

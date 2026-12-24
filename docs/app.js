@@ -4,6 +4,62 @@ let DATA = null;
 let curLang = localStorage.getItem('sr_lang') || 'en';
 let selectedAssetId = 'SP500';
 let rallyChart = null;
+let forcePreviewArchived = false;
+
+function isSantaCryptoWindowActive(now = new Date()) {
+  const m = now.getMonth() + 1; // 1..12
+  const d = now.getDate();      // 1..31
+  return (m === 12 && d >= 22) || (m === 1 && d <= 7);
+}
+
+function daysUntilDec22(now = new Date()) {
+  const target = new Date(now.getFullYear(), 11, 22);
+  if (now > target) target.setFullYear(now.getFullYear() + 1);
+  return Math.ceil((target - now) / 86400000);
+}
+
+function spawnSnow() {
+  const host = document.getElementById('snow-layer');
+  if (!host) return;
+  const glyphs = ['❄', '❅', '❆', '•'];
+  let html = '';
+  for (let i = 0; i < 34; i++) {
+    const left = (i * 2.95 + (i % 3) * 1.1) % 100;
+    const size = 9 + (i % 5) * 3;
+    const dur = 6 + (i % 6) * 2.1;
+    const delay = -(i * 0.7);
+    const glyph = glyphs[i % glyphs.length];
+    html += `<span class="flake" style="left:${left.toFixed(1)}%;font-size:${size}px;animation-duration:${dur.toFixed(1)}s;animation-delay:${delay.toFixed(1)}s;">${glyph}</span>`;
+  }
+  host.innerHTML = html;
+}
+
+function updateSeasonGate() {
+  const active = isSantaCryptoWindowActive();
+  const isEl = curLang === 'el';
+  const pill = document.getElementById('season-pill-text');
+  if (pill) {
+    pill.textContent = active
+      ? (isEl ? '🎄 ΕΝΕΡΓΟ ΠΑΡΑΘΥΡΟ CRYPTO: 22 ΔΕΚ – 7 ΙΑΝ' : '🎄 LIVE CRYPTO WINDOW: 22 DEC – 7 JAN')
+      : (isEl ? `❄️ CRYPTO ΡΑΝΤΑΡ ΣΕ ΑΝΑΜΟΝΗ — ΑΝΟΙΓΕΙ 22 ΔΕΚ (${daysUntilDec22()} μέρες)` : `❄️ CRYPTO RADAR STANDBY — OPENS DEC 22 (${daysUntilDec22()}d left)`);
+  }
+  const hib = document.getElementById('crypto-hibernation');
+  const wrap = document.getElementById('crypto-active-wrap');
+  if (!hib || !wrap) return;
+  if (active || forcePreviewArchived) {
+    hib.style.display = 'none';
+    wrap.style.display = 'block';
+  } else {
+    hib.style.display = 'block';
+    wrap.style.display = 'none';
+    hib.innerHTML = `
+      <div style="font-size:2.4rem;">🎅❄️</div>
+      <h2 style="margin:8px 0 6px;">${isEl ? 'Το Crypto Santa Radar Ενεργοποιείται 22/12 – 7/1' : 'Crypto Santa Radar Activates Dec 22 – Jan 7'}</h2>
+      <p style="color:var(--muted);max-width:560px;margin:0 auto 16px;">${isEl ? `Αυτή τη στιγμή βρισκόμαστε εκτός εορταστικής περιόδου. Το ζωντανό σκανάρισμα DexScreener ενεργοποιείται ξανά στις <strong>22 Δεκεμβρίου</strong> (σε ${daysUntilDec22()} ημέρες).` : `We are currently outside the holiday rug-pull season. Live DexScreener scanning automatically unlocks on <strong>December 22</strong> (in ${daysUntilDec22()} days).`}</p>
+      <button class="btn btn-ghost btn-sm" onclick="forcePreviewArchived=true;updateSeasonGate();">👁 ${isEl ? 'Προβολή τελευταίου αρχείου' : 'Preview Archived Snapshot'}</button>
+    `;
+  }
+}
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtPct = (v, d = 2) => (v == null || Number.isNaN(v)) ? '—' : `${v >= 0 ? '+' : ''}${Number(v).toFixed(d)}%`;
@@ -34,10 +90,12 @@ function setLang(lang) {
   document.documentElement.lang = lang;
   document.getElementById('btn-en').classList.toggle('active', lang === 'en');
   document.getElementById('btn-el').classList.toggle('active', lang === 'el');
+  updateSeasonGate();
   if (DATA) { renderRally(); renderMemes(); }
 }
 
 async function init() {
+  spawnSnow();
   if (localStorage.getItem('sr_theme') === 'light') {
     document.body.classList.add('light');
     document.getElementById('theme-btn').textContent = '🌙';
@@ -45,6 +103,7 @@ async function init() {
   document.body.classList.toggle('el', curLang === 'el');
   document.getElementById('btn-en').classList.toggle('active', curLang === 'en');
   document.getElementById('btn-el').classList.toggle('active', curLang === 'el');
+  updateSeasonGate();
 
   try {
     const resp = await fetch(`data/santa_snapshot.json?t=${Date.now()}`);

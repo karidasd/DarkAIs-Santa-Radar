@@ -1,20 +1,20 @@
 :root {
-  --bg: #040712;
-  --bg-elev: #0a1022;
-  --card: rgba(13, 21, 42, 0.8);
-  --card-solid: #0d152a;
-  --border: rgba(148, 163, 184, 0.16);
-  --border-strong: rgba(56, 189, 248, 0.45);
-  --ink: #f1f5f9;
+  --bg: #040b09;
+  --bg-elev: #0a1412;
+  --card: rgba(13, 25, 22, 0.82);
+  --card-solid: #0d1916;
+  --border: rgba(251, 191, 36, 0.18);
+  --border-strong: rgba(251, 191, 36, 0.5);
+  --ink: #f8fafc;
   --muted: #94a3b8;
   --emerald: #10b981;
-  --cyan: #38bdf8;
+  --cyan: #fbbf24;
   --gold: #fbbf24;
   --neg: #ef4444;
-  --pos-bg: rgba(16, 185, 129, 0.15);
-  --neg-bg: rgba(239, 68, 68, 0.16);
-  --gold-bg: rgba(251, 191, 36, 0.15);
-  --shadow: 0 22px 54px rgba(0, 0, 0, 0.52);
+  --pos-bg: rgba(16, 185, 129, 0.16);
+  --neg-bg: rgba(220, 38, 38, 0.18);
+  --gold-bg: rgba(251, 191, 36, 0.16);
+  --shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
 }
 
 body.light {
@@ -57,11 +57,67 @@ body.el [data-lang="el"] { display: revert; }
 
 .wrap { max-width: 1220px; margin: 0 auto; padding: 0 22px; }
 
+/* Festive Lights Strip + Live Snow Overlay */
+.xmas-lights {
+  height: 5px;
+  background: repeating-linear-gradient(90deg, #dc2626 0 18px, #fbbf24 18px 36px, #10b981 36px 54px, #f8fafc 54px 72px);
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.45);
+}
+.snow-layer {
+  position: fixed; inset: 0; pointer-events: none; z-index: 90; overflow: hidden;
+}
+.flake {
+  position: absolute; top: -16px; color: #fff; opacity: 0.72; user-select: none;
+  animation: snowfall linear infinite;
+}
+@keyframes snowfall {
+  0% { transform: translateY(-10px) translateX(0); }
+  50% { transform: translateY(50vh) translateX(18px); }
+  100% { transform: translateY(105vh) translateX(-14px); }
+}
+.season-lock {
+  text-align: center; padding: 38px 24px;
+  border: 1px dashed rgba(251, 191, 36, 0.45);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(220, 38, 38, 0.08));
+}
+.season-badge {
+  display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px; border-radius: 999px;
+  font-size: 0.74rem; font-weight: 800; letter-spacing: 0.4px;
+}
+
 .seed-banner {
   display: none; background: rgba(251, 191, 36, 0.14); border-bottom: 1px solid rgba(251, 191, 36, 0.4);
   color: #fde68a; font-size: 0.8rem; padding: 7px 0;
 }
-body.light .seed-banner { color: #92400e; background: #fef3c7; }
+body.light /* Festive Lights Strip + Live Snow Overlay */
+.xmas-lights {
+  height: 5px;
+  background: repeating-linear-gradient(90deg, #dc2626 0 18px, #fbbf24 18px 36px, #10b981 36px 54px, #f8fafc 54px 72px);
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.45);
+}
+.snow-layer {
+  position: fixed; inset: 0; pointer-events: none; z-index: 90; overflow: hidden;
+}
+.flake {
+  position: absolute; top: -16px; color: #fff; opacity: 0.72; user-select: none;
+  animation: snowfall linear infinite;
+}
+@keyframes snowfall {
+  0% { transform: translateY(-10px) translateX(0); }
+  50% { transform: translateY(50vh) translateX(18px); }
+  100% { transform: translateY(105vh) translateX(-14px); }
+}
+.season-lock {
+  text-align: center; padding: 38px 24px;
+  border: 1px dashed rgba(251, 191, 36, 0.45);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(220, 38, 38, 0.08));
+}
+.season-badge {
+  display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px; border-radius: 999px;
+  font-size: 0.74rem; font-weight: 800; letter-spacing: 0.4px;
+}
+
+.seed-banner { color: #92400e; background: #fef3c7; }
 .seed-banner.show { display: block; }
 
 /* Nav */

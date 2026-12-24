@@ -14,6 +14,9 @@
 </head>
 <body>
 
+<div class="snow-layer" id="snow-layer" aria-hidden="true"></div>
+<div class="xmas-lights"></div>
+
 <div class="seed-banner" id="seed-banner">
   <div class="wrap">
     ⚠️ <strong>Seed Preview:</strong> GitHub Actions is fetching live 1950–2026 Yahoo Finance &amp; DexScreener data — or click <strong>Live Scan DexScreener Now</strong> in Tab 2!
@@ -23,18 +26,18 @@
 <nav class="nav">
   <div class="nav-inner">
     <a class="brand" href="#" onclick="switchView('rally');return false;">
-      <div class="brand-mark">SR</div>
+      <div class="brand-mark">🎅</div>
       DarkAIs-<span>Santa-Radar</span>
     </a>
     <div class="nav-tabs" role="tablist">
       <button class="nav-tab active" data-view="rally" onclick="switchView('rally')">
-        <span data-lang="en">1. Real Santa Rally (1950–2026)</span><span data-lang="el">1. Πραγματικό Santa Rally</span>
+        <span data-lang="en">🎄 1. Real Santa Rally</span><span data-lang="el">🎄 1. Πραγματικό Santa Rally</span>
       </button>
       <button class="nav-tab" data-view="radar" onclick="switchView('radar')">
-        <span data-lang="en">2. Santa Memecoin Rug-Radar</span><span data-lang="el">2. Ραντάρ Santa Memecoins</span>
+        <span data-lang="en">🎅 2. Crypto Radar (22/12–7/1)</span><span data-lang="el">🎅 2. Crypto Ραντάρ (22/12–7/1)</span>
       </button>
       <button class="nav-tab" data-view="reality" onclick="switchView('reality')">
-        <span data-lang="en">3. Myth vs. Reality &amp; Code</span><span data-lang="el">3. Μύθος vs. Αλήθεια &amp; Κώδικας</span>
+        <span data-lang="en">❄️ 3. Myth vs. Reality &amp; Code</span><span data-lang="el">❄️ 3. Μύθος vs. Αλήθεια &amp; Κώδικας</span>
       </button>
     </div>
     <div class="nav-controls">
@@ -53,12 +56,11 @@
       <div>
         <div class="pill">
           <span class="pill-dot"></span>
-          <span data-lang="en">Quant Seasonality Study + Live Anti-Rug Radar</span>
-          <span data-lang="el">Ποσοτική Μελέτη Εποχικότητας + Live Anti-Rug Ραντάρ</span>
+          <span id="season-pill-text">🎄 LIVE HOLIDAY WINDOW: 22 DEC – 7 JAN</span>
         </div>
         <h1>
-          <span data-lang="en">Real Santa Rally vs.<br/><span class="grad-text">Santa Memecoin Rug-Pulls</span></span>
-          <span data-lang="el">Πραγματικό Santa Rally vs.<br/><span class="grad-text">Παγίδες «Santa» Memecoins</span></span>
+          <span data-lang="en">Santa Won't Save<br/><span class="grad-text">Your Portfolio.</span></span>
+          <span data-lang="el">Ο Άγιος Βασίλης Δεν Θα Σώσει<br/><span class="grad-text">το Χαρτοφυλάκιό σου.</span></span>
         </h1>
         <p class="hero-sub">
           <span data-lang="en">75 years of real market data (<strong>S&amp;P 500, Nasdaq, Gold, Bitcoin &amp; ATHEX</strong>) with Welch t-test p-values — contrasted against a <strong>live DexScreener Rug-Risk Radar</strong> exposing why 98%+ of seasonal "Santa" crypto tokens crash -90%+.</span>
@@ -133,6 +135,8 @@
 <!-- ==================== TAB 2: SANTA MEMECOIN RUG-RADAR ==================== -->
 <main id="view-radar" class="view">
   <div class="wrap">
+    <div id="crypto-hibernation" class="card season-lock" style="display:none;margin-bottom:16px;"></div>
+    <div id="crypto-active-wrap">
     <div class="callout">
       <span>🚨</span>
       <div>
@@ -172,6 +176,7 @@
         </thead>
         <tbody id="meme-body"></tbody>
       </table>
+    </div>
     </div>
   </div>
 </main>
