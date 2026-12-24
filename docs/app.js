@@ -316,4 +316,84 @@ function copyPine(btn) {
   if (btn) { const o = btn.textContent; btn.textContent = '✓ Copied!'; setTimeout(() => { btn.textContent = o; }, 1500); }
 }
 
+/* ---------- Web Audio API Christmas Music Box (100% Royalty-Free, Zero External Files) ---------- */
+let audioCtx = null;
+let musicPlaying = false;
+let musicTimer = null;
+let noteIdx = 0;
+
+// Jingle Bells + We Wish You a Merry Christmas melody (freq Hz, duration beats)
+const XMAS_NOTES = [
+  // Jingle Bells chorus
+  [659.25, 0.5], [659.25, 0.5], [659.25, 1.0],
+  [659.25, 0.5], [659.25, 0.5], [659.25, 1.0],
+  [659.25, 0.5], [783.99, 0.5], [523.25, 0.75], [587.33, 0.25], [659.25, 1.8],
+  [698.46, 0.5], [698.46, 0.5], [698.46, 0.75], [698.46, 0.25],
+  [698.46, 0.5], [659.25, 0.5], [659.25, 0.5], [659.25, 0.5],
+  [659.25, 0.5], [587.33, 0.5], [587.33, 0.5], [659.25, 0.5], [587.33, 1.0], [783.99, 1.0],
+  [659.25, 0.5], [659.25, 0.5], [659.25, 1.0],
+  [659.25, 0.5], [659.25, 0.5], [659.25, 1.0],
+  [659.25, 0.5], [783.99, 0.5], [523.25, 0.75], [587.33, 0.25], [659.25, 1.8],
+  [698.46, 0.5], [698.46, 0.5], [698.46, 0.75], [698.46, 0.25],
+  [698.46, 0.5], [659.25, 0.5], [659.25, 0.5], [659.25, 0.5],
+  [783.99, 0.5], [783.99, 0.5], [698.46, 0.5], [587.33, 0.5], [523.25, 1.8],
+  [0, 0.8],
+  // We Wish You a Merry Christmas
+  [392.00, 0.5], [523.25, 0.5], [523.25, 0.25], [587.33, 0.25], [523.25, 0.25], [493.88, 0.25],
+  [440.00, 0.5], [440.00, 0.5], [440.00, 0.5],
+  [587.33, 0.5], [587.33, 0.25], [659.25, 0.25], [587.33, 0.25], [523.25, 0.25],
+  [493.88, 0.5], [392.00, 0.5], [392.00, 0.5],
+  [659.25, 0.5], [659.25, 0.25], [698.46, 0.25], [659.25, 0.25], [587.33, 0.25],
+  [523.25, 0.5], [440.00, 0.5], [392.00, 0.25], [392.00, 0.25],
+  [440.00, 0.5], [587.33, 0.5], [493.88, 0.5], [523.25, 1.6],
+  [0, 1.0],
+];
+
+function playChime(freq, durSec) {
+  if (!audioCtx || freq <= 0) return;
+  const now = audioCtx.currentTime;
+  const osc1 = audioCtx.createOscillator();
+  const osc2 = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc1.type = 'triangle';
+  osc2.type = 'sine';
+  osc1.frequency.setValueAtTime(freq, now);
+  osc2.frequency.setValueAtTime(freq * 2, now);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.09, now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + durSec * 1.15);
+  osc1.connect(gain);
+  osc2.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc1.start(now);
+  osc2.start(now);
+  osc1.stop(now + durSec * 1.2);
+  osc2.stop(now + durSec * 1.2);
+}
+
+function stepMusic() {
+  if (!musicPlaying) return;
+  const [freq, beats] = XMAS_NOTES[noteIdx % XMAS_NOTES.length];
+  const durSec = beats * 0.42;
+  playChime(freq, durSec);
+  noteIdx = (noteIdx + 1) % XMAS_NOTES.length;
+  musicTimer = setTimeout(stepMusic, durSec * 1000);
+}
+
+function toggleXmasMusic() {
+  const btn = document.getElementById('music-btn');
+  if (musicPlaying) {
+    musicPlaying = false;
+    clearTimeout(musicTimer);
+    if (btn) btn.textContent = '🔔 🎵';
+    return;
+  }
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!audioCtx) audioCtx = new Ctx();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  musicPlaying = true;
+  if (btn) btn.textContent = '🔊 ON';
+  stepMusic();
+}
+
 init();
