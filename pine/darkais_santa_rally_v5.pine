@@ -1,0 +1,25 @@
+//@version=5
+// =============================================================================
+// DarkAIs-Santa-Radar — Santa Claus Rally 7-Day Window Indicator (Pine v5)
+// Highlights the classic Yale Hirsch window: Last 5 trading days of Dec + First 2 of Jan
+// Author: Dimitris Karydas (DarkAIs) | License: MIT
+// Disclaimer: Educational & research purposes only — not investment advice.
+// =============================================================================
+indicator("DarkAIs Santa Claus Rally Window (v5)", overlay = true)
+
+showLabel = input.bool(true, "Show Santa Return Label")
+inDecLate = (month == 12 and dayofmonth >= 24)
+inJanEarly = (month == 1 and dayofmonth <= 4)
+inSanta = inDecLate or inJanEarly
+
+var float santaOpen = na
+if inSanta and not inSanta[1]
+    santaOpen := close[1]
+
+bgcolor(inSanta ? color.new(#10b981, 86) : na, title = "Santa Rally Window")
+
+if showLabel and not inSanta and inSanta[1] and not na(santaOpen)
+    retPct = (close[1] / santaOpen - 1.0) * 100.0
+    lblCol = retPct >= 0 ? color.new(#10b981, 15) : color.new(#ef4444, 15)
+    label.new(bar_index[1], high[1], "Santa: " + str.tostring(retPct, "+#.##;-#.##") + "%",
+              color = lblCol, textcolor = color.white, style = label.style_label_down, size = size.small)
