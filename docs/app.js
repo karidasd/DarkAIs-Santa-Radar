@@ -5,6 +5,9 @@ let curLang = localStorage.getItem('sr_lang') || 'en';
 let selectedAssetId = 'SP500';
 let rallyChart = null;
 let forcePreviewArchived = false;
+let memeSort = { key: 'volume_24h', dir: -1 };
+let activeKeyword = 'SANTA';
+let autoRefTimer = null;
 
 function isSantaCryptoWindowActive(now = new Date()) {
   const m = now.getMonth() + 1; // 1..12
@@ -216,35 +219,105 @@ function scorePairClient(pair) {
     address: String(pair.baseToken?.address || ''),
     chain: String(pair.chainId || 'unknown'),
     dex: String(pair.dexId || 'dex'),
+    price_usd: Number(pair.priceUsd || 0),
     liquidity_usd: liq, fdv_usd: fdv, volume_24h: vol24,
+    change_1h: Number(pair.priceChange?.h1 || 0),
+    change_6h: Number(pair.priceChange?.h6 || 0),
     change_24h: Number(chg24.toFixed(1)),
+    buys_24h: buys, sells_24h: sells,
     age_days: ageDays !== null ? Number(ageDays.toFixed(1)) : null,
     rug_score: score, risk_level: level, flags: flags.slice(0, 4),
     url: String(pair.url || ''),
   };
 }
 
+function sortMemes(key) {
+  if (memeSort.key === key) memeSort.dir *= -1;
+  else memeSort = { key, dir: key === 'symbol' ? 1 : -1 };
+  renderMemes();
+}
+
+function getFilteredMemes() {
+  const tokens = [...(DATA.memecoins?.tokens || [])];
+  const ch = document.getElementById('m-chain')?.value || 'ALL';
+  const rk = document.getElementById('m-risk')?.value || 'ALL';
+  const filtered = tokens.filter((t) => {
+    if (ch !== 'ALL' && (t.chain || '').toLowerCase() !== ch) return false;
+    if (rk === 'CRIT' && t.rug_score < 75) return false;
+    if (rk === 'HIGH' && t.rug_score < 50) return false;
+    if (rk === 'GREEN' && (t.change_24h || 0) <= 0) return false;
+    if (rk === 'RED' && (t.change_24h || 0) >= 0) return false;
+    return true;
+  });
+  filtered.sort((a, b) => {
+    const va = a[memeSort.key] ?? -Infinity;
+    const vb = b[memeSort.key] ?? -Infinity;
+    if (typeof va === 'string') return va.localeCompare(vb) * memeSort.dir;
+    return (va - vb) * memeSort.dir;
+  });
+  return filtered;
+}
+
+function renderRadarSVG(tokens) {
+  const svg = document.getElementById('live-radar-svg');
+  if (!svg) return;
+  let blips = '';
+  tokens.slice(0, 22).forEach((t, idx) => {
+    // Higher rug_score -> closer to red danger center (radius 22..126)
+    const r = 128 - (Math.min(100, t.rug_score || 0) / 100) * 102;
+    const angle = (idx * 137.508) * (Math.PI / 180); // golden angle spread
+    const cx = 150 + Math.cos(angle) * r;
+    const cy = 150 + Math.sin(angle) * r;
+    const dotR = Math.max(4.5, Math.min(10, 4 + Math.log10(Math.max(100, t.volume_24h || 100)) * 0.9));
+    const col = (t.change_24h || 0) >= 0 ? '#10b981' : '#ef4444';
+    blips += `<g class="blip-node" onclick="openTokenModal(${idx})" onmouseenter="document.getElementById('radar-hover-lbl').textContent='${esc(t.symbol)} · ${fmtPct(t.change_24h,1)} · Risk ${t.rug_score}/100'">
+      <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${dotR.toFixed(1)}" fill="${col}" fill-opacity="0.88" stroke="#040b09" stroke-width="1"/>
+      <text x="${(cx + dotR + 3).toFixed(1)}" y="${(cy + 3).toFixed(1)}" fill="#e2e8f0" font-size="8.5" font-weight="700">${esc(t.symbol.slice(0, 7))}</text>
+    </g>`;
+  });
+  svg.innerHTML = `
+    <circle cx="150" cy="150" r="134" fill="rgba(16,185,129,0.03)" stroke="rgba(251,191,36,0.28)" stroke-width="1"/>
+    <circle cx="150" cy="150" r="92" fill="none" stroke="rgba(251,191,36,0.22)" stroke-dasharray="3 4"/>
+    <circle cx="150" cy="150" r="52" fill="rgba(239,68,68,0.08)" stroke="rgba(239,68,68,0.42)" stroke-width="1.2"/>
+    <line x1="16" y1="150" x2="284" y2="150" stroke="rgba(251,191,36,0.14)"/>
+    <line x1="150" y1="16" x2="150" y2="284" stroke="rgba(251,191,36,0.14)"/>
+    <path d="M 150 150 L 150 16 A 134 134 0 0 1 266 83 Z" fill="rgba(239,68,68,0.16)">
+      <animateTransform attributeName="transform" type="rotate" from="0 150 150" to="360 150 150" dur="4.5s" repeatCount="indefinite"/>
+    </path>
+    ${blips}
+    <circle cx="150" cy="150" r="3.5" fill="#fbbf24"/>
+  `;
+}
+
+let lastRenderedMemes = [];
+
 function renderMemes() {
-  const m = DATA.memecoins || { tokens: [] };
-  const tokens = m.tokens || [];
+  const allTokens = DATA.memecoins?.tokens || [];
+  const tokens = getFilteredMemes();
+  lastRenderedMemes = tokens;
   const isEl = curLang === 'el';
-  const highRisk = tokens.filter((t) => t.rug_score >= 50).length;
-  const red24 = tokens.filter((t) => (t.change_24h || 0) < 0).length;
-  const liqs = tokens.map((t) => t.liquidity_usd || 0).sort((a, b) => a - b);
+  const highRisk = allTokens.filter((t) => t.rug_score >= 50).length;
+  const red24 = allTokens.filter((t) => (t.change_24h || 0) < 0).length;
+  const liqs = allTokens.map((t) => t.liquidity_usd || 0).sort((a, b) => a - b);
   const medLiq = liqs.length ? liqs[Math.floor(liqs.length / 2)] : 0;
 
   document.getElementById('meme-kpis').innerHTML = `
-    <div class="card"><div class="kpi-label">${isEl ? 'Σκαναρισμένα Santa Tokens' : 'Santa Tokens Scanned'}</div><div class="kpi-val">${tokens.length}</div><div class="kpi-sub">Live DexScreener pairs</div></div>
-    <div class="card"><div class="kpi-label">${isEl ? 'Υψηλού / Κρίσιμου Ρίσκου' : 'High / Critical Risk'}</div><div class="kpi-val dn">${tokens.length ? (highRisk / tokens.length * 100).toFixed(0) : 0}%</div><div class="kpi-sub">${highRisk} / ${tokens.length} (Score ≥ 50)</div></div>
-    <div class="card"><div class="kpi-label">${isEl ? 'Κόκκινα στο 24ωρο' : 'Red in Last 24h'}</div><div class="kpi-val dn">${tokens.length ? (red24 / tokens.length * 100).toFixed(0) : 0}%</div><div class="kpi-sub">${red24} / ${tokens.length} tokens</div></div>
-    <div class="card"><div class="kpi-label">${isEl ? 'Διάμεση Ρευστότητα' : 'Median Liquidity'}</div><div class="kpi-val gold">${fmtUsd(medLiq)}</div><div class="kpi-sub">&lt;$25K = extreme slippage/rug risk</div></div>
+    <div class="card"><div class="kpi-label">${isEl ? 'Σκαναρισμένα Tokens' : 'Tokens Scanned'}</div><div class="kpi-val">${allTokens.length}</div><div class="kpi-sub">Query: ${esc(activeKeyword)}</div></div>
+    <div class="card"><div class="kpi-label">${isEl ? 'Υψηλού / Κρίσιμου Ρίσκου' : 'High / Critical Risk'}</div><div class="kpi-val dn">${allTokens.length ? (highRisk / allTokens.length * 100).toFixed(0) : 0}%</div><div class="kpi-sub">${highRisk} / ${allTokens.length} (Score ≥ 50)</div></div>
+    <div class="card"><div class="kpi-label">${isEl ? 'Κόκκινα στο 24ωρο' : 'Red in Last 24h'}</div><div class="kpi-val dn">${allTokens.length ? (red24 / allTokens.length * 100).toFixed(0) : 0}%</div><div class="kpi-sub">${red24} / ${allTokens.length} tokens</div></div>
+    <div class="card"><div class="kpi-label">${isEl ? 'Διάμεση Ρευστότητα' : 'Median Liquidity'}</div><div class="kpi-val gold">${fmtUsd(medLiq)}</div><div class="kpi-sub">&lt;$25K = extreme rug risk</div></div>
   `;
 
+  const showEl = document.getElementById('m-showing');
+  if (showEl) showEl.textContent = `Showing ${tokens.length} of ${allTokens.length} (click any row or radar dot)`;
+
+  renderRadarSVG(tokens);
+
   const pillCls = (sc) => sc >= 75 ? 'bg-dn' : (sc >= 50 ? 'bg-gold' : 'bg-up');
-  document.getElementById('meme-body').innerHTML = tokens.map((t) => `
-    <tr>
-      <td><a href="${esc(t.url || '#')}" target="_blank" rel="noopener" style="color:var(--ink);font-weight:800;text-decoration:none;">${esc(t.symbol)}</a> <span style="color:var(--muted);font-size:0.74rem;">${esc(t.name)}</span></td>
-      <td><span style="color:var(--cyan);font-weight:700;text-transform:uppercase;font-size:0.72rem;">${esc(t.chain)}</span> · ${esc(t.dex)}</td>
+  document.getElementById('meme-body').innerHTML = tokens.map((t, idx) => `
+    <tr onclick="openTokenModal(${idx})">
+      <td><strong>${esc(t.symbol)}</strong> <span style="color:var(--muted);font-size:0.74rem;">${esc(t.name)}</span></td>
+      <td><span style="color:var(--gold);font-weight:700;text-transform:uppercase;font-size:0.72rem;">${esc(t.chain)}</span> · ${esc(t.dex)}</td>
       <td class="num">${fmtUsd(t.liquidity_usd)}</td>
       <td class="num">${fmtUsd(t.fdv_usd)}</td>
       <td class="num">${fmtUsd(t.volume_24h)}</td>
@@ -253,59 +326,145 @@ function renderMemes() {
       <td><span class="risk-pill ${pillCls(t.rug_score)}">${t.rug_score}/100 · ${esc(t.risk_level)}</span></td>
       <td>${(t.flags || []).map((f) => `<span class="flag-chip">${esc(f)}</span>`).join('') || '—'}</td>
     </tr>
-  `).join('') || `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:20px;">Click "Live Scan DexScreener Now" to load live tokens.</td></tr>`;
+  `).join('') || `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:20px;">No tokens match these filters — try another holiday keyword or click Live Scan!</td></tr>`;
 }
 
-async function liveScanDexScreener() {
+function openTokenModal(idx) {
+  const t = lastRenderedMemes[idx];
+  if (!t) return;
+  const buys = t.buys_24h || 0;
+  const sells = t.sells_24h || 0;
+  const totTx = buys + sells;
+  const buyPct = totTx ? (buys / totTx * 100) : 50;
+  const fdvLiq = t.liquidity_usd > 0 ? (t.fdv_usd / t.liquidity_usd).toFixed(1) + 'x' : '∞';
+  const slipPct = t.liquidity_usd > 0 ? Math.min(85, (100 / Math.max(100, t.liquidity_usd)) * 200).toFixed(2) : '99.0';
+
+  document.getElementById('token-modal-body').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+      <div>
+        <h2 style="margin:0;">🎅 ${esc(t.symbol)} — ${esc(t.name)}</h2>
+        <div style="font-size:0.78rem;color:var(--muted);margin-top:4px;">${esc(t.chain.toUpperCase())} · ${esc(t.dex)} · Age: ${t.age_days != null ? `${t.age_days}d` : 'n/a'}</div>
+      </div>
+      <button class="icon-btn" onclick="closeTokenModal()">✕</button>
+    </div>
+
+    <div style="margin-top:14px;">
+      <div style="display:flex;justify-content:space-between;font-size:0.8rem;font-weight:700;">
+        <span>Rug-Risk Score</span>
+        <span class="${t.rug_score >= 75 ? 'dn' : (t.rug_score >= 50 ? 'gold' : 'up')}">${t.rug_score} / 100 (${esc(t.risk_level)})</span>
+      </div>
+      <div class="gauge-track"><div class="gauge-pin" style="left:${t.rug_score}%;"></div></div>
+    </div>
+
+    <div class="grid-4" style="margin-top:14px;">
+      <div class="card" style="padding:10px 12px;"><div class="kpi-label">Liquidity</div><strong style="font-size:1rem;">${fmtUsd(t.liquidity_usd)}</strong></div>
+      <div class="card" style="padding:10px 12px;"><div class="kpi-label">FDV / Liq</div><strong style="font-size:1rem;">${fdvLiq}</strong></div>
+      <div class="card" style="padding:10px 12px;"><div class="kpi-label">24h Vol</div><strong style="font-size:1rem;">${fmtUsd(t.volume_24h)}</strong></div>
+      <div class="card" style="padding:10px 12px;"><div class="kpi-label">24h %</div><strong class="${(t.change_24h || 0) >= 0 ? 'up' : 'dn'}" style="font-size:1rem;">${fmtPct(t.change_24h, 1)}</strong></div>
+    </div>
+
+    <div style="margin-top:14px;">
+      <div style="display:flex;justify-content:space-between;font-size:0.76rem;color:var(--muted);">
+        <span>24h Buys: <strong class="up">${buys}</strong></span>
+        <span>24h Sells: <strong class="dn">${sells}</strong></span>
+      </div>
+      <div class="bar-split">
+        <div style="width:${buyPct.toFixed(1)}%;background:var(--emerald);"></div>
+        <div style="width:${(100 - buyPct).toFixed(1)}%;background:var(--neg);"></div>
+      </div>
+    </div>
+
+    <div style="margin-top:12px;">${(t.flags || []).map((f) => `<span class="flag-chip">${esc(f)}</span>`).join('') || '<span class="up" style="font-size:0.8rem;">No major heuristic flags triggered (still high risk!)</span>'}</div>
+
+    <div class="sim-out" id="modal-sim-out">
+      <strong>🎲 $100 Exit-Liquidity Stress Test:</strong> Estimated round-trip slippage on this pool is <strong>~${slipPct}%</strong>. If insiders dump -85% post-Christmas, your $100 becomes <strong>~$${Math.max(1, Math.round(100 * (1 - Number(slipPct)/100) * 0.15))}</strong>.
+    </div>
+
+    <div class="btn-row" style="margin-top:14px;">
+      ${t.url ? `<a class="btn btn-primary btn-sm" href="${esc(t.url)}" target="_blank" rel="noopener">Open Chart on DexScreener ↗</a>` : ''}
+      ${t.address ? `<button class="btn btn-ghost btn-sm" onclick="navigator.clipboard?.writeText('${esc(t.address)}');this.textContent='✓ Address Copied!';">📋 Copy Contract</button>` : ''}
+    </div>
+  `;
+  document.getElementById('token-modal').classList.add('open');
+}
+
+function closeTokenModal() {
+  document.getElementById('token-modal')?.classList.remove('open');
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTokenModal(); });
+
+function scanKeyword(kw, btn) {
+  activeKeyword = kw;
+  document.querySelectorAll('.kw-pill').forEach((b) => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  liveScanDexScreener([kw]);
+}
+
+function toggleAutoRefresh() {
+  const btn = document.getElementById('auto-ref-btn');
+  if (autoRefTimer) {
+    clearInterval(autoRefTimer);
+    autoRefTimer = null;
+    if (btn) btn.textContent = '⏱ Auto 30s: OFF';
+  } else {
+    autoRefTimer = setInterval(() => liveScanDexScreener([activeKeyword]), 30000);
+    if (btn) btn.textContent = '⏱ Auto 30s: ON';
+    liveScanDexScreener([activeKeyword]);
+  }
+}
+
+async function liveScanDexScreener(queries) {
+  const qList = queries && queries.length ? queries : [activeKeyword];
   const btn = document.getElementById('live-scan-btn');
-  btn.disabled = true;
-  btn.textContent = 'Scanning DexScreener…';
+  if (btn) { btn.disabled = true; btn.textContent = `Scanning ${qList.join('+')}…`; }
   try {
     const seen = new Set();
     const out = [];
-    for (const q of ['SANTA', 'XMAS']) {
-      const r = await fetch(`https://api.dexscreener.com/latest/dex/search?q=${q}`);
+    for (const q of qList) {
+      const r = await fetch(`https://api.dexscreener.com/latest/dex/search?q=${encodeURIComponent(q)}`);
       if (!r.ok) continue;
       const d = await r.json();
       for (const pair of (d.pairs || [])) {
         const addr = pair.baseToken?.address;
-        const sym = (pair.baseToken?.symbol || '').toUpperCase();
-        const nm = (pair.baseToken?.name || '').toUpperCase();
         if (!addr || seen.has(addr)) continue;
-        if (!['SANTA', 'XMAS', 'CHRISTMAS', 'CLAUS', 'RIZZMAS'].some((k) => sym.includes(k) || nm.includes(k))) continue;
         seen.add(addr);
         out.push(scorePairClient(pair));
       }
     }
     out.sort((a, b) => b.volume_24h - a.volume_24h);
-    DATA.memecoins = { count: out.length, tokens: out.slice(0, 30) };
+    DATA.memecoins = { count: out.length, tokens: out.slice(0, 35) };
     renderMemes();
     document.getElementById('seed-banner')?.classList.remove('show');
   } catch (err) {
     alert(`DexScreener scan error: ${err.message}`);
   } finally {
-    btn.disabled = false;
-    btn.textContent = '🔴 Live Scan DexScreener Now';
+    if (btn) { btn.disabled = false; btn.textContent = '🔴 Live Scan Now'; }
   }
 }
 
 async function inspectCustomToken() {
-  const addr = (document.getElementById('custom-addr').value || '').trim();
+  const q = (document.getElementById('custom-addr').value || '').trim();
   const box = document.getElementById('custom-result');
-  if (!addr) return;
+  if (!q) return;
+  // Short word -> treat as keyword search on the radar!
+  if (q.length < 24 && !q.startsWith('0x')) {
+    activeKeyword = q.toUpperCase();
+    document.querySelectorAll('.kw-pill').forEach((b) => b.classList.remove('active'));
+    box.innerHTML = '';
+    liveScanDexScreener([q]);
+    return;
+  }
   box.innerHTML = `<span style="color:var(--muted);font-size:0.82rem;">Checking DexScreener…</span>`;
   try {
-    const r = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${encodeURIComponent(addr)}`);
+    const r = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${encodeURIComponent(q)}`);
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const d = await r.json();
     const pairs = (d.pairs || []).sort((a, b) => Number(b.liquidity?.usd || 0) - Number(a.liquidity?.usd || 0));
     if (!pairs.length) { box.innerHTML = `<span class="dn" style="font-size:0.82rem;">No active DEX pairs found for that address.</span>`; return; }
     const t = scorePairClient(pairs[0]);
-    box.innerHTML = `<div style="font-size:0.83rem;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.7);border:1px solid var(--border);">
-      <strong>${esc(t.symbol)}</strong> (${esc(t.name)}) · <span>${esc(t.chain.toUpperCase())}</span> · Liq: <strong>${fmtUsd(t.liquidity_usd)}</strong> · FDV: <strong>${fmtUsd(t.fdv_usd)}</strong> · 24h: <strong class="${t.change_24h >= 0 ? 'up' : 'dn'}">${fmtPct(t.change_24h, 1)}</strong> ·
-      <span class="risk-pill ${t.rug_score >= 75 ? 'bg-dn' : (t.rug_score >= 50 ? 'bg-gold' : 'bg-up')}">${t.rug_score}/100 ${t.risk_level}</span>
-      <div style="margin-top:6px;">${t.flags.map((f) => `<span class="flag-chip">${esc(f)}</span>`).join('')}</div>
-    </div>`;
+    lastRenderedMemes = [t, ...lastRenderedMemes];
+    openTokenModal(0);
+    box.innerHTML = '';
   } catch (err) {
     box.innerHTML = `<span class="dn" style="font-size:0.82rem;">Error: ${esc(err.message)}</span>`;
   }
