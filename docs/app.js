@@ -263,16 +263,16 @@ function renderRadarSVG(tokens) {
   if (!svg) return;
   let blips = '';
   tokens.slice(0, 22).forEach((t, idx) => {
-    // Higher rug_score -> closer to red danger center (radius 22..126)
     const r = 128 - (Math.min(100, t.rug_score || 0) / 100) * 102;
-    const angle = (idx * 137.508) * (Math.PI / 180); // golden angle spread
+    const angle = (idx * 137.508) * (Math.PI / 180);
     const cx = 150 + Math.cos(angle) * r;
     const cy = 150 + Math.sin(angle) * r;
     const dotR = Math.max(4.5, Math.min(10, 4 + Math.log10(Math.max(100, t.volume_24h || 100)) * 0.9));
     const col = (t.change_24h || 0) >= 0 ? '#10b981' : '#ef4444';
-    blips += `<g class="blip-node" onclick="openTokenModal(${idx})" onmouseenter="document.getElementById('radar-hover-lbl').textContent='${esc(t.symbol)} · ${fmtPct(t.change_24h,1)} · Risk ${t.rug_score}/100'">
+    const cleanSym = String(t.symbol || '???').replace(/[^\w$.-]/g, '').slice(0, 7) || 'TOK';
+    blips += `<g class="blip-node" data-idx="${idx}">
       <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${dotR.toFixed(1)}" fill="${col}" fill-opacity="0.88" stroke="#040b09" stroke-width="1"/>
-      <text x="${(cx + dotR + 3).toFixed(1)}" y="${(cy + 3).toFixed(1)}" fill="#e2e8f0" font-size="8.5" font-weight="700">${esc(t.symbol.slice(0, 7))}</text>
+      <text x="${(cx + dotR + 3).toFixed(1)}" y="${(cy + 3).toFixed(1)}" fill="#e2e8f0" font-size="8.5" font-weight="700">${esc(cleanSym)}</text>
     </g>`;
   });
   svg.innerHTML = `
@@ -287,6 +287,16 @@ function renderRadarSVG(tokens) {
     ${blips}
     <circle cx="150" cy="150" r="3.5" fill="#fbbf24"/>
   `;
+  svg.onclick = (e) => {
+    const g = e.target.closest('.blip-node');
+    if (g) openTokenModal(Number(g.dataset.idx));
+  };
+  svg.onmouseover = (e) => {
+    const g = e.target.closest('.blip-node');
+    if (!g) return;
+    const t = lastRenderedMemes[Number(g.dataset.idx)];
+    if (t) document.getElementById('radar-hover-lbl').textContent = `${t.symbol} · ${fmtPct(t.change_24h, 1)} · Risk ${t.rug_score}/100`;
+  };
 }
 
 let lastRenderedMemes = [];
