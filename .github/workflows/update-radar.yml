@@ -7,7 +7,7 @@ on:
       - "pipeline/**"
       - ".github/workflows/update-radar.yml"
   schedule:
-    # Daily during Dec & Jan at 21:30 UTC
+    # Daily during Dec & Jan at 21:30 UTC (Dec 22 - Jan 7 crypto window active)
     - cron: "30 21 * 12,1 *"
   workflow_dispatch:
 
