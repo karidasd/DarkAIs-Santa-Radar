@@ -539,20 +539,25 @@ function stepMusic() {
   musicTimer = setTimeout(stepMusic, durSec * 1000);
 }
 
-function toggleXmasMusic() {
+function ensureXmasMusic() {
   const btn = document.getElementById('music-btn');
-  if (musicPlaying) {
-    musicPlaying = false;
-    clearTimeout(musicTimer);
-    if (btn) btn.textContent = '🔔 🎵';
-    return;
-  }
   const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
   if (!audioCtx) audioCtx = new Ctx();
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-  musicPlaying = true;
-  if (btn) btn.textContent = '🔊 ON';
-  stepMusic();
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  if (!musicPlaying) {
+    musicPlaying = true;
+    stepMusic();
+  }
+  if (btn) btn.textContent = '🎄 🔊';
 }
 
+// Auto-start Christmas music by default (and unlock immediately on first interaction per browser autoplay rules)
+['pointerdown', 'keydown', 'touchstart'].forEach((ev) => {
+  document.addEventListener(ev, () => ensureXmasMusic(), { passive: true });
+});
+
 init();
+ensureXmasMusic();
