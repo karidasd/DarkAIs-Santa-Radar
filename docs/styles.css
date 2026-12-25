@@ -306,13 +306,37 @@ body.light .flag-chip { color: #b91c1c; }
 }
 body.light .gift-card { background: linear-gradient(145deg, #ffffff, #fefce8); }
 .gift-card:hover { transform: translateY(-2px); border-color: var(--gold); box-shadow: 0 16px 38px rgba(251, 191, 36, 0.14); }
-.gift-sealed { text-align: center; padding: 22px 10px; cursor: pointer; }
-.gift-box-icon {
-  display: inline-block; font-size: 3.4rem; line-height: 1;
-  filter: drop-shadow(0 8px 18px rgba(251, 191, 36, 0.35));
-  transition: transform 0.2s;
+.gift-sealed { position: relative; text-align: center; padding: 26px 14px; cursor: pointer; }
+.gift-wrap-box {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 86px; height: 86px; border-radius: 18px;
+  background: linear-gradient(145deg, #dc2626, #991b1b);
+  border: 2px solid rgba(251, 191, 36, 0.75);
+  box-shadow: 0 12px 28px rgba(220, 38, 38, 0.4), inset 0 2px 10px rgba(255, 255, 255, 0.2);
+  transition: transform 0.22s;
 }
-.gift-sealed:hover .gift-box-icon { animation: giftShake 0.45s ease-in-out infinite; }
+.gift-wrap-box::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 14px;
+  transform: translateX(-50%); background: linear-gradient(180deg, #fde047, #f59e0b);
+}
+.gift-wrap-box::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 14px;
+  transform: translateY(-50%); background: linear-gradient(90deg, #fde047, #f59e0b);
+}
+.gift-wrap-box .gift-bow {
+  position: relative; z-index: 2; font-size: 2.3rem;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
+}
+.gift-sealed:hover .gift-wrap-box { animation: giftShake 0.45s ease-in-out infinite; }
+.confetti-burst { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.confetti-p {
+  position: absolute; top: 50%; left: 50%; font-size: 1.1rem;
+  animation: burstOut 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes burstOut {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.4) rotate(0deg); }
+  100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(1.15) rotate(var(--rot)); }
+}
 @keyframes giftShake {
   0%, 100% { transform: rotate(0deg) scale(1.06); }
   25% { transform: rotate(-7deg) scale(1.08); }

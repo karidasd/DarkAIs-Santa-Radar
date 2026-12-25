@@ -656,14 +656,15 @@ function renderGifts() {
   const cardsHtml = gifts.map((g) => {
     const isOpen = openedGifts.has(g.id);
     if (!isOpen) {
+      const boxBg = g.id === 'asymmetric' ? 'linear-gradient(145deg,#7f1d1d,#450a0a)' : (g.id === 'momentum' ? 'linear-gradient(145deg,#065f46,#064e3b)' : 'linear-gradient(145deg,#dc2626,#991b1b)');
       return `
         <div class="gift-card">
-          <div class="gift-sealed" onclick="unwrapGift('${g.id}')">
-            <div class="gift-box-icon">${g.icon}</div>
-            <div class="sec-kicker" style="color:var(--gold);margin-top:12px;">${esc(isEl ? g.badge_el : g.badge_en)}</div>
+          <div class="gift-sealed" onclick="unwrapGift('${g.id}', this)">
+            <div class="gift-wrap-box" style="background:${boxBg};"><span class="gift-bow">${g.icon}</span></div>
+            <div class="sec-kicker" style="color:var(--gold);margin-top:14px;">${esc(isEl ? g.badge_el : g.badge_en)}</div>
             <h3 style="margin:6px 0 8px;">${esc(isEl ? g.title_el : g.title_en)}</h3>
-            <p style="font-size:0.82rem;color:var(--muted);margin:0 0 14px;">${isEl ? 'Κάνε κλικ για να ανοίξεις το δώρο' : 'Click to unwrap algorithmic candidate'}</p>
-            <span class="btn btn-primary btn-sm" style="background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#1e293b;">✨ ${isEl ? 'Άνοιξε το Δώρο' : 'Take Your Gift'}</span>
+            <p style="font-size:0.82rem;color:var(--muted);margin:0 0 14px;">${isEl ? 'Κάνε κλικ για να λύσεις την κορδέλα και να ανοίξεις το δώρο' : 'Click to untie the ribbon and unwrap your gift'}</p>
+            <span class="btn btn-primary btn-sm" style="background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#1e293b;">🎀 ${isEl ? 'Άνοιξε το Δώρο' : 'Take Your Gift'}</span>
           </div>
         </div>
       `;
@@ -713,12 +714,12 @@ function renderGifts() {
   const spOpen = openedGifts.has('sp500');
   const spCard = !spOpen ? `
     <div class="gift-card" style="border-color:rgba(16,185,129,0.45);">
-      <div class="gift-sealed" onclick="unwrapGift('sp500')">
-        <div class="gift-box-icon">🏛️</div>
-        <div class="sec-kicker" style="color:var(--emerald);margin-top:12px;">${isEl ? 'ΤΟ ΠΡΑΓΜΑΤΙΚΟ ΔΩΡΟ • 76 ΕΤΗ' : 'THE REAL BENCHMARK • 76 YEARS'}</div>
+      <div class="gift-sealed" onclick="unwrapGift('sp500', this)">
+        <div class="gift-wrap-box" style="background:linear-gradient(145deg,#047857,#064e3b);"><span class="gift-bow">🏛️</span></div>
+        <div class="sec-kicker" style="color:var(--emerald);margin-top:14px;">${isEl ? 'ΤΟ ΠΡΑΓΜΑΤΙΚΟ ΔΩΡΟ • 76 ΕΤΗ' : 'THE REAL BENCHMARK • 76 YEARS'}</div>
         <h3 style="margin:6px 0 8px;">${isEl ? 'Θεσμικό Santa Claus Rally (S&amp;P 500)' : 'Institutional Santa Claus Rally (S&amp;P 500)'}</h3>
         <p style="font-size:0.82rem;color:var(--muted);margin:0 0 14px;">${isEl ? 'Σύγκρινε τα memecoins με την πραγματική στατιστική της Wall Street' : 'Compare meme hype against 76 years of real statistical edge'}</p>
-        <span class="btn btn-primary btn-sm">✨ ${isEl ? 'Άνοιξε το Δώρο' : 'Take Your Gift'}</span>
+        <span class="btn btn-primary btn-sm">🎀 ${isEl ? 'Άνοιξε το Δώρο' : 'Take Your Gift'}</span>
       </div>
     </div>
   ` : `
@@ -737,14 +738,39 @@ function renderGifts() {
   grid.innerHTML = cardsHtml + spCard;
 }
 
-async function unwrapGift(id) {
-  openedGifts.add(id);
-  if (audioCtx && audioCtx.state === 'running') playChime(783.99, 0.25);
-  renderGifts();
-  // Enrich top Solana candidates with live RugCheck.xyz data on open
-  const tokens = (DATA?.memecoins?.tokens || []).filter((t) => (t.chain || '').toLowerCase() === 'solana' && t.address).slice(0, 6);
-  await Promise.all(tokens.map((t) => fetchRugCheck(t.address)));
-  renderGifts();
+function spawnConfetti(cardEl) {
+  if (!cardEl) return;
+  const burst = document.createElement('div');
+  burst.className = 'confetti-burst';
+  const icons = ['✨', '🎄', '⭐', '❄️', '🎁', '🔔'];
+  for (let i = 0; i < 12; i++) {
+    const p = document.createElement('span');
+    p.className = 'confetti-p';
+    p.textContent = icons[i % icons.length];
+    const ang = (i / 12) * Math.PI * 2;
+    const dist = 65 + (i % 3) * 32;
+    p.style.setProperty('--tx', `${Math.round(Math.cos(ang) * dist)}px`);
+    p.style.setProperty('--ty', `${Math.round(Math.sin(ang) * dist)}px`);
+    p.style.setProperty('--rot', `${(i % 2 ? 1 : -1) * 140}deg`);
+    burst.appendChild(p);
+  }
+  cardEl.parentElement?.appendChild(burst);
+}
+
+async function unwrapGift(id, el) {
+  if (el) spawnConfetti(el);
+  if (audioCtx && audioCtx.state === 'running') {
+    playChime(523.25, 0.14);
+    setTimeout(() => playChime(659.25, 0.14), 90);
+    setTimeout(() => playChime(783.99, 0.25), 180);
+  }
+  setTimeout(async () => {
+    openedGifts.add(id);
+    renderGifts();
+    const tokens = (DATA?.memecoins?.tokens || []).filter((t) => (t.chain || '').toLowerCase() === 'solana' && t.address).slice(0, 6);
+    await Promise.all(tokens.map((t) => fetchRugCheck(t.address)));
+    renderGifts();
+  }, el ? 320 : 0);
 }
 
 function unwrapAllGifts() {
