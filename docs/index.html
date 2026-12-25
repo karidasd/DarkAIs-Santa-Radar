@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@700;800&amp;display=swap" rel="stylesheet"/>
-<link rel="stylesheet" href="styles.css?v=2"/>
+<link rel="stylesheet" href="styles.css?v=3"/>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 </head>
 <body>
@@ -38,6 +38,9 @@
       </button>
       <button class="nav-tab" data-view="reality" onclick="switchView('reality')">
         <span data-lang="en">❄️ 3. Myth vs. Reality &amp; Code</span><span data-lang="el">❄️ 3. Μύθος vs. Αλήθεια &amp; Κώδικας</span>
+      </button>
+      <button class="nav-tab" data-view="gifts" onclick="switchView('gifts')">
+        <span data-lang="en">🎁 4. Santa Gifts (Lab)</span><span data-lang="el">🎁 4. Santa Gifts (Πείραμα)</span>
       </button>
     </div>
     <div class="nav-controls">
@@ -68,6 +71,7 @@
           <span data-lang="el">75 χρόνια πραγματικών δεδομένων (<strong>S&amp;P 500, Nasdaq, Χρυσός, Bitcoin &amp; Χρηματιστήριο Αθηνών</strong>) με στατιστικό έλεγχο p-value — δίπλα σε ένα <strong>ζωντανό DexScreener Rug-Risk Ραντάρ</strong> που αποκαλύπτει γιατί το 98%+ των «Santa» crypto tokens καταρρέουν.</span>
         </p>
         <div class="btn-row">
+          <button class="btn btn-primary" style="background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#1e293b;" onclick="switchView('gifts')">🎁 <span data-lang="en">Take Your Gift</span><span data-lang="el">Άνοιξε το Δώρο σου</span></button>
           <button class="btn btn-danger" onclick="switchView('radar')">🚨 <span data-lang="en">Open Rug-Pull Radar</span><span data-lang="el">Άνοιγμα Rug-Pull Ραντάρ</span></button>
           <button class="btn btn-primary" onclick="switchView('rally')">📊 <span data-lang="en">75-Year Quant Data</span><span data-lang="el">Δεδομένα 75 Ετών</span></button>
           <a class="btn btn-ghost" target="_blank" rel="noopener" href="https://github.com/karidasd/DarkAIs-Santa-Radar">GitHub ↗</a>
@@ -270,6 +274,64 @@ if showLabel and not inSanta and inSanta[1] and not na(santaOpen)
   </div>
 </main>
 
+<!-- ==================== TAB 4: SANTA'S QUANT GIFTS ==================== -->
+<main id="view-gifts" class="view">
+  <div class="wrap">
+    <div class="callout" style="background:var(--gold-bg);border-color:rgba(251,191,36,0.45);">
+      <span>🧪</span>
+      <div>
+        <strong><span data-lang="en">Experimental Quantitative Algorithm — Not Investment Advice:</span><span data-lang="el">Πειραματικός Ποσοτικός Αλγόριθμος — Όχι Επενδυτική Συμβουλή:</span></strong>
+        <span data-lang="en">This tab is a live research experiment ranking scanned DEX tokens by a transparent 5-factor <strong>Quant Survival &amp; Momentum Score (0–100)</strong> (Liquidity, FDV/Liq health, Buy/Sell orderflow, Pair Age, and Anti-Rug score). No algorithm can predict 2x, 10x, or 1000x returns — memecoins carry extreme risk of total loss. Use Paper-Trading below to test with $0 real money.</span>
+        <span data-lang="el">Αυτό το tab είναι ένα ζωντανό ερευνητικό πείραμα που κατατάσσει tokens με διαφανή <strong>Ποσοτικό Αλγόριθμο Επιβίωσης &amp; Δυναμικής (0–100)</strong> (Ρευστότητα, λόγος FDV/Liq, ισορροπία Buys/Sells, ηλικία, Anti-Rug). Κανένας αλγόριθμος δεν εγγυάται 2x/10x/1000x — τα memecoins έχουν ακραίο ρίσκο ολικής απώλειας. Δοκίμασε το Paper-Trading με 0€ πραγματικά χρήματα.</span>
+      </div>
+    </div>
+
+    <div class="sec-head" style="margin-top:10px;">
+      <div>
+        <div class="sec-kicker" style="color:var(--gold);"><span data-lang="en">Unwrap Algorithmic Candidates</span><span data-lang="el">Ξετύλιξε τους Αλγοριθμικούς Υποψηφίους</span></div>
+        <h2 class="sec-title">🎁 <span data-lang="en">Take Your Quant Gift (Live DexScreener Ranking)</span><span data-lang="el">Πάρε το Ποσοτικό Δώρο σου (Live Κατάταξη)</span></h2>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-ghost btn-sm" onclick="resetGifts()">🎀 <span data-lang="en">Wrap All Gifts</span><span data-lang="el">Κλείσε τα Δώρα</span></button>
+        <button class="btn btn-primary btn-sm" onclick="unwrapAllGifts()">✨ <span data-lang="en">Open All Gifts</span><span data-lang="el">Άνοιξε Όλα</span></button>
+        <button class="btn btn-ghost btn-sm" onclick="scanEstablishedMemes()">🌐 <span data-lang="en">Test Blue-Chip Memes</span><span data-lang="el">Δοκιμή σε Blue-Chip Memes</span></button>
+        <button class="btn btn-danger btn-sm" onclick="refreshGiftsLive()">🔄 <span data-lang="en">Scan Holiday + RugCheck</span><span data-lang="el">Live Scan + RugCheck</span></button>
+      </div>
+    </div>
+
+    <div class="gifts-grid" id="gifts-grid"></div>
+
+    <div class="card paper-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+        <div>
+          <div class="sec-kicker" style="color:var(--gold);">0€ Real Money Forward-Test</div>
+          <h3 style="margin:2px 0 0;">🧪 <span data-lang="en">Paper-Trading Experiment Log ($100 Virtual per Gift)</span><span data-lang="el">Ημερολόγιο Πειράματος Paper-Trading ($100 Εικονικά)</span></h3>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary btn-sm" id="pt-refresh-btn" onclick="updatePaperPrices()">📡 <span data-lang="en">Update Live Prices</span><span data-lang="el">Ενημέρωση Τιμών</span></button>
+          <button class="btn btn-ghost btn-sm" onclick="clearPaperTrades()">🗑 Clear Log</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Token</th>
+              <th>Tier / Gift</th>
+              <th class="num">Entry Price</th>
+              <th class="num">Current Price</th>
+              <th class="num">Virtual $100 →</th>
+              <th class="num">P&amp;L %</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="paper-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+
 <!-- Token Forensic Modal -->
 <div class="modal-backdrop" id="token-modal" onclick="if(event.target===this)closeTokenModal()">
   <div class="modal" id="token-modal-body"></div>
@@ -287,6 +349,6 @@ if showLabel and not inSanta and inSanta[1] and not na(santaOpen)
   </div>
 </footer>
 
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

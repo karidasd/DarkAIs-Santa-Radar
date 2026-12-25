@@ -296,6 +296,39 @@ body.light .flag-chip { color: #b91c1c; }
 .gauge-pin { position: absolute; top: -4px; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid #dc2626; transform: translateX(-50%); }
 .sim-out { margin-top: 10px; padding: 11px 13px; border-radius: 10px; background: rgba(220, 38, 38, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); font-size: 0.82rem; }
 
+/* Santa's Quant Gifts */
+.gifts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 14px; }
+.gift-card {
+  position: relative; overflow: hidden; border-radius: 18px; padding: 22px;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  background: radial-gradient(circle at 85% 15%, rgba(251, 191, 36, 0.12), rgba(13, 25, 22, 0.9) 65%);
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+body.light .gift-card { background: linear-gradient(145deg, #ffffff, #fefce8); }
+.gift-card:hover { transform: translateY(-2px); border-color: var(--gold); box-shadow: 0 16px 38px rgba(251, 191, 36, 0.14); }
+.gift-sealed { text-align: center; padding: 22px 10px; cursor: pointer; }
+.gift-box-icon {
+  display: inline-block; font-size: 3.4rem; line-height: 1;
+  filter: drop-shadow(0 8px 18px rgba(251, 191, 36, 0.35));
+  transition: transform 0.2s;
+}
+.gift-sealed:hover .gift-box-icon { animation: giftShake 0.45s ease-in-out infinite; }
+@keyframes giftShake {
+  0%, 100% { transform: rotate(0deg) scale(1.06); }
+  25% { transform: rotate(-7deg) scale(1.08); }
+  75% { transform: rotate(7deg) scale(1.08); }
+}
+.gift-reveal { animation: unwrapPop 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes unwrapPop {
+  from { opacity: 0; transform: scale(0.94) translateY(6px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.factor-row { display: flex; align-items: center; gap: 8px; font-size: 0.74rem; margin: 5px 0; }
+.factor-lbl { width: 108px; color: var(--muted); flex-shrink: 0; }
+.factor-track { flex: 1; height: 7px; border-radius: 999px; background: rgba(148, 163, 184, 0.16); overflow: hidden; }
+.factor-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--emerald), var(--gold)); }
+.paper-box { margin-top: 18px; border-top: 3px solid var(--gold); }
+
 pre.code-block {
   margin: 0; padding: 16px; border-radius: 13px; overflow-x: auto;
   background: #060a14; border: 1px solid var(--border); color: #e2e8f0;
@@ -307,7 +340,7 @@ footer { border-top: 1px solid var(--border); padding: 24px 0; font-size: 0.8rem
 footer a { color: var(--cyan); text-decoration: none; }
 
 @media (max-width: 960px) {
-  .hero-grid, .grid-2, .grid-4, .radar-split { grid-template-columns: 1fr; }
+  .hero-grid, .grid-2, .grid-4, .radar-split, .gifts-grid { grid-template-columns: 1fr; }
   .nav-tabs { order: 3; width: 100%; overflow-x: auto; flex-wrap: nowrap; }
   .nav-inner { flex-wrap: wrap; }
 }

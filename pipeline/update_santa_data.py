@@ -161,6 +161,8 @@ def score_memecoin_rug_risk(pair: dict[str, Any]) -> dict[str, Any]:
     liq = float((pair.get("liquidity") or {}).get("usd") or 0.0)
     fdv = float(pair.get("fdv") or pair.get("marketCap") or 0.0)
     vol24 = float((pair.get("volume") or {}).get("h24") or 0.0)
+    chg1 = float((pair.get("priceChange") or {}).get("h1") or 0.0)
+    chg6 = float((pair.get("priceChange") or {}).get("h6") or 0.0)
     chg24 = float((pair.get("priceChange") or {}).get("h24") or 0.0)
     price = float(pair.get("priceUsd") or 0.0)
     created_ms = pair.get("pairCreatedAt")
@@ -220,6 +222,10 @@ def score_memecoin_rug_risk(pair: dict[str, Any]) -> dict[str, Any]:
         risk += 10
         flags.append("Dead/Illiquid Book")
 
+    if 0 < fdv < 1_000_000:
+        risk += 12
+        flags.append("Micro-Cap (<$1M)")
+
     score = min(100, risk)
     level = "CRITICAL" if score >= 75 else ("HIGH" if score >= 50 else ("MEDIUM" if score >= 25 else "MODERATE"))
     base = pair.get("baseToken") or {}
@@ -234,6 +240,8 @@ def score_memecoin_rug_risk(pair: dict[str, Any]) -> dict[str, Any]:
         "liquidity_usd": round(liq, 2),
         "fdv_usd": round(fdv, 2),
         "volume_24h": round(vol24, 2),
+        "change_1h": _r(chg1, 1),
+        "change_6h": _r(chg6, 1),
         "change_24h": _r(chg24, 1),
         "age_days": _r(age_days, 1) if age_days is not None else None,
         "buys_24h": buys,

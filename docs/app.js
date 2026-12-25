@@ -78,6 +78,7 @@ function switchView(name) {
   document.querySelectorAll('.view').forEach((el) => el.classList.remove('active'));
   document.querySelectorAll('.nav-tab').forEach((el) => el.classList.toggle('active', el.dataset.view === name));
   document.getElementById(`view-${name}`)?.classList.add('active');
+  if (name === 'gifts') { renderGifts(); renderPaperTrades(); }
 }
 
 function toggleTheme() {
@@ -121,6 +122,8 @@ async function init() {
   document.getElementById('hero-updated').textContent = `Updated: ${(DATA.updated_at || '').replace('T', ' ').replace('Z', ' UTC')}`;
   renderRally();
   renderMemes();
+  renderGifts();
+  renderPaperTrades();
 }
 
 /* ---------- Tab 1: Real Santa Rally ---------- */
@@ -210,6 +213,7 @@ function scorePairClient(pair) {
   else if (chg24 >= 200) { risk += 15; flags.push(`Parabolic Pump (+${chg24.toFixed(0)}%)`); }
   if (liq > 0 && vol24 / liq > 15) { risk += 10; flags.push('Wash/Bot Volume'); }
   if (buys + sells < 15) { risk += 10; flags.push('Dead Book'); }
+  if (fdv > 0 && fdv < 1_000_000) { risk += 12; flags.push('Micro-Cap (<$1M)'); }
 
   const score = Math.min(100, risk);
   const level = score >= 75 ? 'CRITICAL' : (score >= 50 ? 'HIGH' : (score >= 25 ? 'MEDIUM' : 'MODERATE'));
@@ -444,6 +448,7 @@ async function liveScanDexScreener(queries) {
     out.sort((a, b) => b.volume_24h - a.volume_24h);
     DATA.memecoins = { count: out.length, tokens: out.slice(0, 35) };
     renderMemes();
+    renderGifts();
     document.getElementById('seed-banner')?.classList.remove('show');
   } catch (err) {
     alert(`DexScreener scan error: ${err.message}`);
@@ -483,6 +488,349 @@ async function inspectCustomToken() {
 function copyPine(btn) {
   navigator.clipboard?.writeText(document.getElementById('pine-code').textContent);
   if (btn) { const o = btn.textContent; btn.textContent = '✓ Copied!'; setTimeout(() => { btn.textContent = o; }, 1500); }
+}
+
+/* ---------- Tab 4: Santa's 6-Gate Hard Quant Gifts & RugCheck.xyz ---------- */
+let openedGifts = new Set();
+let paperTrades = JSON.parse(localStorage.getItem('sr_paper_trades') || '[]');
+const rugCheckCache = {};
+
+async function fetchRugCheck(address) {
+  if (!address || rugCheckCache[address]) return rugCheckCache[address] || null;
+  try {
+    const r = await fetch(`https://api.rugcheck.xyz/v1/tokens/${encodeURIComponent(address)}/report/summary`);
+    if (!r.ok) return null;
+    const d = await r.json();
+    const risks = Array.isArray(d.risks) ? d.risks : [];
+    const riskNames = risks.map((x) => (x.name || x.description || '').toLowerCase());
+    const mintOk = !riskNames.some((n) => n.includes('mint authority'));
+    const freezeOk = !riskNames.some((n) => n.includes('freeze authority'));
+    const lpPct = Number(d.lpLockedPct ?? 0);
+    const top10 = Array.isArray(d.topHolders)
+      ? d.topHolders.slice(0, 10).reduce((a, h) => a + Number(h.pct || 0), 0)
+      : null;
+    const res = { mintOk, freezeOk, lpLockedPct: lpPct, top10Pct: top10, score: d.score ?? null };
+    rugCheckCache[address] = res;
+    return res;
+  } catch {
+    return null;
+  }
+}
+
+function evaluateHardGates(t) {
+  const liq = t.liquidity_usd || 0;
+  const fdv = t.fdv_usd || 0;
+  const vol = t.volume_24h || 0;
+  const buys = t.buys_24h || 0;
+  const sells = t.sells_24h || 0;
+  const txns = buys + sells;
+  const buyRatio = txns > 0 ? buys / txns : 0;
+  const age = t.age_days ?? 0;
+  const c1 = t.change_1h ?? 0;
+  const c6 = t.change_6h ?? 0;
+  const c24 = t.change_24h ?? 0;
+  const rc = t.address ? rugCheckCache[t.address] : null;
+
+  const fdvLiq = liq > 0 && fdv > 0 ? fdv / liq : 999;
+  const volLiq = liq > 0 ? vol / liq : 999;
+
+  const g1 = rc ? (rc.mintOk && rc.freezeOk && (rc.lpLockedPct >= 80 || rc.lpLockedPct === 0)) : (t.rug_score < 40);
+  const g2 = rc && rc.top10Pct != null ? (rc.top10Pct < 30) : (t.rug_score < 45);
+  const g3 = liq >= 100000 && fdvLiq >= 1.1 && fdvLiq <= 12;
+  const g4 = age >= 7;
+  const g5 = volLiq >= 0.4 && volLiq <= 8 && buyRatio >= 0.50 && buyRatio <= 0.70 && txns >= 250;
+  const g6 = c1 > 0 && c6 > 0 && c24 >= 3 && c24 <= 120;
+
+  const gates = [
+    { key: 'G1', label: 'Security (Mint/Freeze/LP)', ok: g1, detail: rc ? `Mint:${rc.mintOk ? '✓' : '✕'} Freeze:${rc.freezeOk ? '✓' : '✕'} LP:${rc.lpLockedPct.toFixed(0)}%` : 'Heuristic only' },
+    { key: 'G2', label: 'Holders (Top10 < 30%)', ok: g2, detail: rc && rc.top10Pct != null ? `Top10: ${rc.top10Pct.toFixed(1)}%` : 'Pending RugCheck' },
+    { key: 'G3', label: 'Liquidity ≥ $100K & FDV/Liq', ok: g3, detail: `${fmtUsd(liq)} · ${fdvLiq.toFixed(1)}x` },
+    { key: 'G4', label: 'Age ≥ 7 Days', ok: g4, detail: `${age}d` },
+    { key: 'G5', label: 'Orderflow (50–70% Buys, ≥250 tx)', ok: g5, detail: `${(buyRatio * 100).toFixed(0)}% buys · ${txns} tx` },
+    { key: 'G6', label: 'Trend (1h>0, 6h>0, 24h 3–120%)', ok: g6, detail: `1h:${fmtPct(c1, 1)} 6h:${fmtPct(c6, 1)} 24h:${fmtPct(c24, 1)}` },
+  ];
+  const passedCount = gates.filter((g) => g.ok).length;
+  return { gates, passedCount, allPassed: passedCount === 6 };
+}
+
+function computeQuantGiftScore(t) {
+  const liq = t.liquidity_usd || 0;
+  const fdv = t.fdv_usd || 0;
+  const buys = t.buys_24h || 0;
+  const sells = t.sells_24h || 0;
+  const txns = buys + sells;
+  const buyRatio = txns > 0 ? buys / txns : 0.5;
+  const age = t.age_days ?? 0;
+  const rug = t.rug_score ?? 50;
+
+  const fLiq = liq >= 100000 ? 30 : (liq >= 50000 ? 24 : (liq >= 25000 ? 16 : (liq >= 10000 ? 8 : 0)));
+  const ratio = liq > 0 && fdv > 0 ? fdv / liq : 99;
+  const fFdv = (ratio >= 1.1 && ratio <= 8) ? 20 : (ratio <= 15 ? 12 : (ratio <= 25 ? 6 : 0));
+  const healthyFlow = (buyRatio >= 0.50 && buyRatio <= 0.72) ? 12 : (buyRatio > 0.42 ? 6 : 0);
+  const activeBook = txns >= 250 ? 8 : (txns >= 80 ? 5 : (txns >= 20 ? 2 : 0));
+  const fFlow = healthyFlow + activeBook;
+  const fAge = age >= 30 ? 15 : (age >= 7 ? 10 : (age >= 2 ? 5 : 0));
+  const fAntiRug = Math.round(((100 - rug) / 100) * 15);
+
+  const total = Math.max(1, Math.min(100, fLiq + fFdv + fFlow + fAge + fAntiRug));
+  return { total, fLiq, fFdv, fFlow, fAge, fAntiRug, buyRatio, txns };
+}
+
+function selectGiftCandidates() {
+  const tokens = (DATA?.memecoins?.tokens || []).map((t) => ({
+    ...t,
+    q: computeQuantGiftScore(t),
+    hg: evaluateHardGates(t),
+  }));
+  if (!tokens.length) return [];
+
+  // Gift 1: Survival Tier (#1 Quant Score — lowest evaporation risk)
+  const pick1 = [...tokens].sort((a, b) => (b.q.total - a.q.total) || (b.hg.passedCount - a.hg.passedCount) || (b.liquidity_usd - a.liquidity_usd))[0];
+
+  // Gift 2: Momentum Balance Tier (best volume + healthy 50-70% Buy/Sell flow)
+  const pick2 = [...tokens]
+    .filter((t) => t.symbol !== pick1?.symbol)
+    .sort((a, b) => ((b.q.fFlow + (b.volume_24h > 50000 ? 15 : 0) + Math.min(20, Math.max(-10, (b.change_24h || 0) / 8))) -
+                      (a.q.fFlow + (a.volume_24h > 50000 ? 15 : 0) + Math.min(20, Math.max(-10, (a.change_24h || 0) / 8)))))[0] || pick1;
+
+  // Gift 3: High-Risk Lottery Tier (highest turnover/liquidity in smaller cap)
+  const pick3 = [...tokens]
+    .filter((t) => t.symbol !== pick1?.symbol && t.symbol !== pick2?.symbol)
+    .sort((a, b) => (b.volume_24h / Math.max(1000, b.liquidity_usd)) - (a.volume_24h / Math.max(1000, a.liquidity_usd)))[0] || pick2;
+
+  return [
+    {
+      id: 'survival',
+      icon: '🎁',
+      badge_en: 'GIFT 1 • SURVIVAL TIER',
+      badge_el: 'GIFT 1 • SURVIVAL TIER',
+      title_en: '#1 Quant Score (Lowest Evaporation Risk)',
+      title_el: 'Το #1 σε Quant Score (Μικρότερο Ρίσκο Εξαΰλωσης)',
+      note_en: 'Ranked #1 by Liquidity Depth, Anti-Rug & Age. Check the 6-Gate checklist above before trusting any micro-cap.',
+      note_el: 'Το #1 σε Quant Score, βάθος ρευστότητας & Anti-Rug. Δες πόσες από τις 6 πύλες περνάει.',
+      token: pick1,
+    },
+    {
+      id: 'momentum',
+      icon: '🎄',
+      badge_en: 'GIFT 2 • MOMENTUM BALANCE TIER',
+      badge_el: 'GIFT 2 • MOMENTUM BALANCE TIER',
+      title_en: 'Best Volume & Healthy Buy/Sell Flow',
+      title_el: 'Καλύτερος Συνδυασμός Όγκου & Υγιούς Buy/Sell Ροής',
+      note_en: 'Selected for active 24h volume and balanced Buy/Sell orderflow (avoiding dead or wash-traded books).',
+      note_el: 'Επιλέχθηκε για ενεργό 24h όγκο και ισορροπημένη Buy/Sell ροή (χωρίς νεκρά βιβλία).',
+      token: pick2,
+    },
+    {
+      id: 'asymmetric',
+      icon: '💀',
+      badge_en: 'GIFT 3 • HIGH-RISK LOTTERY TIER',
+      badge_el: 'GIFT 3 • HIGH-RISK LOTTERY TIER',
+      title_en: 'Extreme Risk Experiment — Lottery Ticket Size',
+      title_el: 'Πείραμα Ακραίου Ρίσκου — Μέγεθος Λαχείου',
+      note_en: 'Extreme-risk experiment — lottery ticket size only. High turnover in small cap; expect -80% to -100% swings.',
+      note_el: 'Πείραμα ακραίου ρίσκου — μέγεθος λαχείου. Υψηλός τζίρος/ρευστότητα σε μικρό cap — ιδανικό μόνο για Paper-Trading.',
+      token: pick3,
+    },
+  ];
+}
+
+function renderGateChecklist(hg) {
+  return `<div style="margin:10px 0;display:grid;gap:4px;">
+    ${hg.gates.map((g) => `
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.73rem;padding:4px 8px;border-radius:7px;background:${g.ok ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)'};">
+        <span>${g.ok ? '✅' : '❌'} <strong>${esc(g.key)}</strong> ${esc(g.label)}</span>
+        <span style="color:var(--muted);">${esc(g.detail)}</span>
+      </div>
+    `).join('')}
+  </div>`;
+}
+
+function renderGifts() {
+  const grid = document.getElementById('gifts-grid');
+  if (!grid || !DATA) return;
+  const isEl = curLang === 'el';
+  const gifts = selectGiftCandidates();
+  const sp = (DATA.assets || []).find((a) => a.id === 'SP500');
+
+  const cardsHtml = gifts.map((g) => {
+    const isOpen = openedGifts.has(g.id);
+    if (!isOpen) {
+      return `
+        <div class="gift-card">
+          <div class="gift-sealed" onclick="unwrapGift('${g.id}')">
+            <div class="gift-box-icon">${g.icon}</div>
+            <div class="sec-kicker" style="color:var(--gold);margin-top:12px;">${esc(isEl ? g.badge_el : g.badge_en)}</div>
+            <h3 style="margin:6px 0 8px;">${esc(isEl ? g.title_el : g.title_en)}</h3>
+            <p style="font-size:0.82rem;color:var(--muted);margin:0 0 14px;">${isEl ? 'Κάνε κλικ για να ανοίξεις το δώρο' : 'Click to unwrap algorithmic candidate'}</p>
+            <span class="btn btn-primary btn-sm" style="background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#1e293b;">✨ ${isEl ? 'Άνοιξε το Δώρο' : 'Take Your Gift'}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // Special strict 6-gate empty state ("NO VALID GIFT TODAY - 100% CASH")
+    if (g.id === 'strict6' && !g.token) {
+      const ru = g.runnerUp;
+      return `
+        <div class="gift-card gift-reveal" style="border-color:rgba(239,68,68,0.5);">
+          <div class="sec-kicker" style="color:#fca5a5;">${esc(isEl ? g.badge_el : g.badge_en)}</div>
+          <h3 style="margin:4px 0 6px;color:#fca5a5;">🛡️ ${isEl ? '0 ΕΓΚΥΡΑ TOKENS ΣΗΜΕΡΑ (100% CASH)' : '0 VALID TOKENS TODAY (STAY IN CASH)'}</h3>
+          <p style="font-size:0.8rem;color:var(--muted);margin:0 0 8px;">${esc(isEl ? g.note_el : g.note_en)}</p>
+          ${ru ? `<div style="font-size:0.78rem;margin-bottom:4px;"><strong>Runner-Up:</strong> ${esc(ru.symbol)} (${ru.hg.passedCount}/6 Gates)</div>${renderGateChecklist(ru.hg)}` : ''}
+        </div>
+      `;
+    }
+
+    const t = g.token;
+    if (!t) return `<div class="gift-card"><p>No tokens scanned yet.</p></div>`;
+    const q = t.q;
+    const slipPct = t.liquidity_usd > 0 ? Math.min(85, (100 / Math.max(100, t.liquidity_usd)) * 200).toFixed(2) : '99.0';
+    return `
+      <div class="gift-card gift-reveal">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+          <div>
+            <div class="sec-kicker" style="color:var(--gold);">${esc(isEl ? g.badge_el : g.badge_en)}</div>
+            <h3 style="margin:4px 0 2px;">${g.icon} ${esc(t.symbol)} <span style="font-size:0.8rem;color:var(--muted);font-weight:500;">(${esc(t.name)})</span></h3>
+            <div style="font-size:0.75rem;color:var(--muted);">${esc(t.chain.toUpperCase())} · ${esc(t.dex)} · Liq: <strong>${fmtUsd(t.liquidity_usd)}</strong> · 24h: <strong class="${(t.change_24h || 0) >= 0 ? 'up' : 'dn'}">${fmtPct(t.change_24h, 1)}</strong></div>
+          </div>
+          <span class="risk-pill ${q.total >= 65 ? 'bg-up' : (q.total >= 40 ? 'bg-gold' : 'bg-dn')}">Quant: ${q.total}/100 · ${t.hg.passedCount}/6 Gates</span>
+        </div>
+
+        ${renderGateChecklist(t.hg)}
+
+        <p style="font-size:0.77rem;color:var(--muted);margin:8px 0;">${esc(isEl ? g.note_el : g.note_en)} (Est. $100 slippage: ~${slipPct}%)</p>
+
+        <div class="btn-row">
+          <button class="btn btn-primary btn-sm" onclick="addPaperTrade('${esc(t.symbol)}','${esc(t.address)}','${esc(g.id)}',${t.price_usd || 0},'${esc(t.url || '')}')">🧪 Paper-Trade $100</button>
+          ${t.url ? `<a class="btn btn-ghost btn-sm" href="${esc(t.url)}" target="_blank" rel="noopener">DexScreener ↗</a>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // Gift #4: Real Institutional Santa Rally Benchmark
+  const spOpen = openedGifts.has('sp500');
+  const spCard = !spOpen ? `
+    <div class="gift-card" style="border-color:rgba(16,185,129,0.45);">
+      <div class="gift-sealed" onclick="unwrapGift('sp500')">
+        <div class="gift-box-icon">🏛️</div>
+        <div class="sec-kicker" style="color:var(--emerald);margin-top:12px;">${isEl ? 'ΤΟ ΠΡΑΓΜΑΤΙΚΟ ΔΩΡΟ • 76 ΕΤΗ' : 'THE REAL BENCHMARK • 76 YEARS'}</div>
+        <h3 style="margin:6px 0 8px;">${isEl ? 'Θεσμικό Santa Claus Rally (S&amp;P 500)' : 'Institutional Santa Claus Rally (S&amp;P 500)'}</h3>
+        <p style="font-size:0.82rem;color:var(--muted);margin:0 0 14px;">${isEl ? 'Σύγκρινε τα memecoins με την πραγματική στατιστική της Wall Street' : 'Compare meme hype against 76 years of real statistical edge'}</p>
+        <span class="btn btn-primary btn-sm">✨ ${isEl ? 'Άνοιξε το Δώρο' : 'Take Your Gift'}</span>
+      </div>
+    </div>
+  ` : `
+    <div class="gift-card gift-reveal" style="border-color:rgba(16,185,129,0.5);">
+      <div class="sec-kicker" style="color:var(--emerald);">${isEl ? 'ΤΟ ΠΡΑΓΜΑΤΙΚΟ ΔΩΡΟ • S&amp;P 500' : 'THE REAL BENCHMARK • S&amp;P 500'}</div>
+      <h3 style="margin:4px 0 8px;">🏛️ S&amp;P 500 (${sp?.sample_years || 76} ${isEl ? 'έτη' : 'years'})</h3>
+      <div class="grid-2" style="gap:10px;">
+        <div class="card" style="padding:10px;"><div class="kpi-label">Win Rate</div><strong class="up" style="font-size:1.25rem;">${sp?.win_rate_pct ?? 75}%</strong></div>
+        <div class="card" style="padding:10px;"><div class="kpi-label">Welch p-value</div><strong class="up" style="font-size:1.25rem;">${sp?.p_value != null ? sp.p_value.toFixed(4) : '0.0003'}</strong></div>
+      </div>
+      <p style="font-size:0.82rem;color:var(--muted);margin:10px 0 12px;">${isEl ? 'Μέση 7ήμερη απόδοση' : 'Avg 7D return'}: <strong class="up">${fmtPct(sp?.avg_ret_pct ?? 1.25)}</strong>. ${isEl ? 'Χωρίς rug pulls, χωρίς $0 ρευστότητα — πραγματικό στατιστικό πλεονέκτημα.' : 'Zero rug pulls, deep liquidity — a real, peer-reviewed statistical edge.'}</p>
+      <button class="btn btn-ghost btn-sm" onclick="switchView('rally')">📊 ${isEl ? 'Δες το Διάγραμμα 76 Ετών' : 'View 76-Year Chart'}</button>
+    </div>
+  `;
+
+  grid.innerHTML = cardsHtml + spCard;
+}
+
+async function unwrapGift(id) {
+  openedGifts.add(id);
+  if (audioCtx && audioCtx.state === 'running') playChime(783.99, 0.25);
+  renderGifts();
+  // Enrich top Solana candidates with live RugCheck.xyz data on open
+  const tokens = (DATA?.memecoins?.tokens || []).filter((t) => (t.chain || '').toLowerCase() === 'solana' && t.address).slice(0, 6);
+  await Promise.all(tokens.map((t) => fetchRugCheck(t.address)));
+  renderGifts();
+}
+
+function unwrapAllGifts() {
+  ['survival', 'momentum', 'asymmetric', 'sp500'].forEach((id) => openedGifts.add(id));
+  unwrapGift('survival');
+}
+
+function resetGifts() {
+  openedGifts.clear();
+  renderGifts();
+}
+
+async function refreshGiftsLive() {
+  await liveScanDexScreener(['SANTA', 'XMAS', 'RIZZMAS']);
+  const sol = (DATA?.memecoins?.tokens || []).filter((t) => (t.chain || '').toLowerCase() === 'solana' && t.address).slice(0, 8);
+  await Promise.all(sol.map((t) => fetchRugCheck(t.address)));
+  renderGifts();
+}
+
+async function scanEstablishedMemes() {
+  await liveScanDexScreener(['BONK', 'WIF', 'POPCAT', 'PENGU']);
+  const sol = (DATA?.memecoins?.tokens || []).filter((t) => (t.chain || '').toLowerCase() === 'solana' && t.address).slice(0, 8);
+  await Promise.all(sol.map((t) => fetchRugCheck(t.address)));
+  unwrapAllGifts();
+}
+
+function addPaperTrade(symbol, address, tier, price, url) {
+  if (!price || price <= 0) {
+    alert('No valid USD price available for this token to paper-trade.');
+    return;
+  }
+  paperTrades.unshift({
+    symbol, address, tier, entry_price: price, current_price: price, url,
+    added_at: new Date().toISOString().slice(0, 16).replace('T', ' '),
+  });
+  localStorage.setItem('sr_paper_trades', JSON.stringify(paperTrades.slice(0, 25)));
+  renderPaperTrades();
+}
+
+function renderPaperTrades() {
+  const body = document.getElementById('paper-body');
+  if (!body) return;
+  if (!paperTrades.length) {
+    body.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">Open any Gift above and click "Paper-Trade $100" to track virtual performance with €0 real money.</td></tr>`;
+    return;
+  }
+  body.innerHTML = paperTrades.map((pt, i) => {
+    const pct = pt.entry_price > 0 ? ((pt.current_price / pt.entry_price) - 1) * 100 : 0;
+    const val = 100 * (1 + pct / 100);
+    return `
+      <tr>
+        <td><strong>${esc(pt.symbol)}</strong><div style="font-size:0.68rem;color:var(--muted);">${esc(pt.added_at)}</div></td>
+        <td><span class="flag-chip" style="background:var(--gold-bg);color:var(--gold);">${esc(pt.tier.toUpperCase())}</span></td>
+        <td class="num">$${Number(pt.entry_price).toPrecision(4)}</td>
+        <td class="num">$${Number(pt.current_price).toPrecision(4)}</td>
+        <td class="num"><strong>$${val.toFixed(2)}</strong></td>
+        <td class="num ${pct >= 0 ? 'up' : 'dn'}"><strong>${fmtPct(pct, 1)}</strong></td>
+        <td><button class="icon-btn" style="width:28px;height:28px;" onclick="paperTrades.splice(${i},1);localStorage.setItem('sr_paper_trades',JSON.stringify(paperTrades));renderPaperTrades();">✕</button></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+async function updatePaperPrices() {
+  const btn = document.getElementById('pt-refresh-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Updating…'; }
+  try {
+    for (const pt of paperTrades) {
+      if (!pt.address) continue;
+      const r = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${encodeURIComponent(pt.address)}`);
+      if (!r.ok) continue;
+      const d = await r.json();
+      const best = (d.pairs || []).sort((a, b) => Number(b.liquidity?.usd || 0) - Number(a.liquidity?.usd || 0))[0];
+      if (best && Number(best.priceUsd) > 0) pt.current_price = Number(best.priceUsd);
+    }
+    localStorage.setItem('sr_paper_trades', JSON.stringify(paperTrades));
+    renderPaperTrades();
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '📡 Update Live Prices'; }
+  }
+}
+
+function clearPaperTrades() {
+  paperTrades = [];
+  localStorage.removeItem('sr_paper_trades');
+  renderPaperTrades();
 }
 
 /* ---------- Web Audio API Christmas Music Box (100% Royalty-Free, Zero External Files) ---------- */
