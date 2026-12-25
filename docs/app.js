@@ -635,6 +635,39 @@ function selectGiftCandidates() {
   ];
 }
 
+function renderRealityMeter(t, isEl) {
+  const fdv = t.fdv_usd || 0;
+  if (fdv <= 0) {
+    return `<div style="font-size:0.74rem;color:var(--muted);margin:8px 0;">📊 2x / 10x / 100x Reality Meter: FDV unavailable</div>`;
+  }
+  const f2 = fdv * 2;
+  const f10 = fdv * 10;
+  const f100 = fdv * 100;
+
+  const lbl2 = f2 <= 3_000_000 && t.rug_score < 60
+    ? { txt: isEl ? 'Εφικτό (Υψηλό Ρίσκο)' : 'Possible (High Risk)', cls: 'up' }
+    : (f2 <= 80_000_000 ? { txt: isEl ? 'Θέλει Δυνατό Hype' : 'Needs Strong Hype', cls: 'gold' } : { txt: isEl ? 'Βαρύ Market Cap' : 'Heavy Cap', cls: 'gold' });
+
+  const lbl10 = f10 <= 15_000_000
+    ? { txt: isEl ? 'Σπάνιο (~1–3%)' : 'Rare (~1–3%)', cls: 'gold' }
+    : (f10 <= 300_000_000 ? { txt: isEl ? 'Πολύ Σπάνιο (<0.5%)' : 'Very Rare (<0.5%)', cls: 'dn' } : { txt: isEl ? 'Σχεδόν Αδύνατο' : 'Near Impossible', cls: 'dn' });
+
+  const lbl100 = f100 <= 80_000_000
+    ? { txt: isEl ? 'Λαχείο (<0.1%)' : 'Lottery (<0.1%)', cls: 'dn' }
+    : { txt: isEl ? 'Μαθηματικά Απίθανο' : 'Implausible Cap', cls: 'dn' };
+
+  return `
+    <div style="font-size:0.71rem;font-weight:800;color:var(--gold);text-transform:uppercase;letter-spacing:0.6px;margin-top:10px;">
+      📊 ${isEl ? '2x / 10x / 100x Reality Meter (Απαιτούμενο FDV)' : '2x / 10x / 100x Reality Meter (Required FDV)'}
+    </div>
+    <div class="reality-meter">
+      <div class="rm-box"><small>2x Target</small><strong>${fmtUsd(f2)}</strong><span class="${lbl2.cls}">${lbl2.txt}</span></div>
+      <div class="rm-box"><small>10x Target</small><strong>${fmtUsd(f10)}</strong><span class="${lbl10.cls}">${lbl10.txt}</span></div>
+      <div class="rm-box"><small>100x Target</small><strong>${fmtUsd(f100)}</strong><span class="${lbl100.cls}">${lbl100.txt}</span></div>
+    </div>
+  `;
+}
+
 function renderGateChecklist(hg) {
   return `<div style="margin:10px 0;display:grid;gap:4px;">
     ${hg.gates.map((g) => `
@@ -698,6 +731,7 @@ function renderGifts() {
           <span class="risk-pill ${q.total >= 65 ? 'bg-up' : (q.total >= 40 ? 'bg-gold' : 'bg-dn')}">Quant: ${q.total}/100 · ${t.hg.passedCount}/6 Gates</span>
         </div>
 
+        ${renderRealityMeter(t, isEl)}
         ${renderGateChecklist(t.hg)}
 
         <p style="font-size:0.77rem;color:var(--muted);margin:8px 0;">${esc(isEl ? g.note_el : g.note_en)} (Est. $100 slippage: ~${slipPct}%)</p>
