@@ -306,7 +306,49 @@ body.light .flag-chip { color: #b91c1c; }
 }
 body.light .gift-card { background: linear-gradient(145deg, #ffffff, #fefce8); }
 .gift-card:hover { transform: translateY(-2px); border-color: var(--gold); box-shadow: 0 16px 38px rgba(251, 191, 36, 0.14); }
-.gift-sealed { position: relative; text-align: center; padding: 26px 14px; cursor: pointer; }
+.gift-sealed { position: relative; text-align: center; padding: 20px 14px 22px; cursor: pointer; }
+.chimney-stage {
+  position: relative; width: 150px; height: 112px; margin: 0 auto 8px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+}
+.santa-dropper {
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+  font-size: 2rem; line-height: 1; z-index: 3;
+  animation: santaPeek 2.6s ease-in-out infinite;
+}
+.chimney-gift {
+  position: absolute; top: 24px; left: 50%; transform: translateX(-50%);
+  font-size: 1.35rem; z-index: 2;
+  animation: giftDropIn 2.6s ease-in infinite;
+}
+@keyframes santaPeek {
+  0%, 100% { transform: translateX(-50%) translateY(0) rotate(-4deg); }
+  50% { transform: translateX(-50%) translateY(5px) rotate(5deg); }
+}
+@keyframes giftDropIn {
+  0% { opacity: 0; transform: translateX(-50%) translateY(-8px) scale(0.7); }
+  25% { opacity: 1; transform: translateX(-50%) translateY(6px) scale(1); }
+  75% { opacity: 1; transform: translateX(-50%) translateY(36px) scale(0.92); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(48px) scale(0.6); }
+}
+.chimney-brick {
+  position: relative; z-index: 4; width: 88px; height: 42px; border-radius: 6px 6px 4px 4px;
+  background: repeating-linear-gradient(0deg, #991b1b 0 12px, rgba(255,255,255,0.2) 12px 14px),
+              repeating-linear-gradient(90deg, transparent 0 20px, rgba(255,255,255,0.18) 20px 22px);
+  background-color: #7f1d1d;
+  border-top: 7px solid #f8fafc;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+}
+.gift-tag-row {
+  display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+  margin: 6px 0 8px;
+}
+.gift-tag-pill {
+  font-size: 0.69rem; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+  background: rgba(251, 191, 36, 0.14); border: 1px solid rgba(251, 191, 36, 0.38);
+  color: #fde68a; font-variant-numeric: tabular-nums;
+}
+body.light .gift-tag-pill { color: #92400e; background: #fef3c7; }
 .gift-wrap-box {
   position: relative; display: inline-flex; align-items: center; justify-content: center;
   width: 86px; height: 86px; border-radius: 18px;

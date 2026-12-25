@@ -690,13 +690,27 @@ function renderGifts() {
     const isOpen = openedGifts.has(g.id);
     if (!isOpen) {
       const boxBg = g.id === 'asymmetric' ? 'linear-gradient(145deg,#7f1d1d,#450a0a)' : (g.id === 'momentum' ? 'linear-gradient(145deg,#065f46,#064e3b)' : 'linear-gradient(145deg,#dc2626,#991b1b)');
+      const fdv = g.token?.fdv_usd || 0;
+      const tagHtml = fdv > 0
+        ? `<div class="gift-tag-row">
+             <span class="gift-tag-pill">2x: ${fmtUsd(fdv * 2)}</span>
+             <span class="gift-tag-pill">10x: ${fmtUsd(fdv * 10)}</span>
+             <span class="gift-tag-pill">100x: ${fmtUsd(fdv * 100)}</span>
+           </div>`
+        : '';
       return `
         <div class="gift-card">
           <div class="gift-sealed" onclick="unwrapGift('${g.id}', this)">
-            <div class="gift-wrap-box" style="background:${boxBg};"><span class="gift-bow">${g.icon}</span></div>
-            <div class="sec-kicker" style="color:var(--gold);margin-top:14px;">${esc(isEl ? g.badge_el : g.badge_en)}</div>
-            <h3 style="margin:6px 0 8px;">${esc(isEl ? g.title_el : g.title_en)}</h3>
-            <p style="font-size:0.82rem;color:var(--muted);margin:0 0 14px;">${isEl ? 'Κάνε κλικ για να λύσεις την κορδέλα και να ανοίξεις το δώρο' : 'Click to untie the ribbon and unwrap your gift'}</p>
+            <div class="chimney-stage">
+              <div class="santa-dropper">🎅</div>
+              <div class="chimney-gift">🎁</div>
+              <div class="chimney-brick"></div>
+            </div>
+            <div class="gift-wrap-box" style="background:${boxBg};width:70px;height:70px;"><span class="gift-bow" style="font-size:1.9rem;">${g.icon}</span></div>
+            ${tagHtml}
+            <div class="sec-kicker" style="color:var(--gold);margin-top:8px;">${esc(isEl ? g.badge_el : g.badge_en)}</div>
+            <h3 style="margin:4px 0 6px;">${esc(isEl ? g.title_el : g.title_en)}</h3>
+            <p style="font-size:0.8rem;color:var(--muted);margin:0 0 12px;">${isEl ? 'Ο Άγιος Βασίλης το ρίχνει από την καμινάδα — πάτα για άνοιγμα!' : 'Santa drops it down the chimney — click to unwrap!'}</p>
             <span class="btn btn-primary btn-sm" style="background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#1e293b;">🎀 ${isEl ? 'Άνοιξε το Δώρο' : 'Take Your Gift'}</span>
           </div>
         </div>
