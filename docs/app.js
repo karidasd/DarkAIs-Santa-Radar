@@ -485,6 +485,19 @@ async function inspectCustomToken() {
   }
 }
 
+function shareRadar(btn) {
+  const isEl = curLang === 'el';
+  const text = isEl
+    ? '🎅 Ο Άγιος Βασίλης δεν θα σώσει το χαρτοφυλάκιό σου! Δες 76 χρόνια δεδομένων S&P 500 vs. live DexScreener Santa Memecoin Rug-Pull Radar + Quant Gifts (0€ Open-Source): https://karidasd.github.io/DarkAIs-Santa-Radar/'
+    : "🎅 Santa Won't Save Your Portfolio! 76y S&P 500 Santa Rally math (75% win rate, p=0.0003) vs. live DexScreener Santa Memecoin Rug-Pull Radar + 6-Gate Quant Gifts: https://karidasd.github.io/DarkAIs-Santa-Radar/";
+  if (navigator.share) {
+    navigator.share({ title: 'DarkAIs-Santa-Radar', text, url: 'https://karidasd.github.io/DarkAIs-Santa-Radar/' }).catch(() => {});
+  } else {
+    navigator.clipboard?.writeText(text);
+    if (btn) { const o = btn.textContent; btn.textContent = '✓ Copied to share!'; setTimeout(() => { btn.textContent = o; }, 1800); }
+  }
+}
+
 function copyPine(btn) {
   navigator.clipboard?.writeText(document.getElementById('pine-code').textContent);
   if (btn) { const o = btn.textContent; btn.textContent = '✓ Copied!'; setTimeout(() => { btn.textContent = o; }, 1500); }
