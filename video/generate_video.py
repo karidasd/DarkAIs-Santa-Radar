@@ -401,10 +401,16 @@ def get_audio_duration(path: Path) -> float:
 
 
 async def generate_tts(text: str, out_mp3: Path, voice: str = "en-US-AndrewNeural") -> None:
-    import edge_tts
+    try:
+        import edge_tts
 
-    communicate = edge_tts.Communicate(text, voice=voice, rate="+8%")
-    await communicate.save(str(out_mp3))
+        communicate = edge_tts.Communicate(text, voice=voice, rate="+8%")
+        await communicate.save(str(out_mp3))
+    except Exception as exc:
+        print(f"[warn] edge-tts failed ({exc}), falling back to gTTS.", file=sys.stderr)
+        from gtts import gTTS
+
+        gTTS(text=text, lang="en").save(str(out_mp3))
 
 
 def synthesize_ambient_wav(duration_sec: float, out_wav: Path, sample_rate: int = 44100) -> None:
@@ -577,18 +583,37 @@ def build_variant(w: int, h: int, out_path: Path, voice_paths: list[Path], durat
         concat_txt.write_text("\n".join(f"file '{p.as_posix()}'" for p in clip_paths), encoding="utf-8")
         video_only = tmp / "video_only.mp4"
         subprocess.run(
-            ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-c", "copy", str(video_only)],
+            [
+                "ffmpeg",
+                "-y",
+                "-f",
+                "concat",
+                "-safe",
+                "0",
+                "-i",
+                str(concat_txt),
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                "-r",
+                str(FPS),
+                str(video_only),
+            ],
             check=True,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
 
-        # Concat voiceovers
-        concat_aud = tmp / "concat_audio.txt"
-        concat_aud.write_text("\n".join(f"file '{p.as_posix()}'" for p in voice_paths), encoding="utf-8")
-        voice_full = tmp / "voice_full.mp3"
+        # Concat voiceovers safely via filter_complex (handles mixed MP3 headers)
+        aud_inputs = []
+        for vp in voice_paths:
+            aud_inputs.extend(["-i", str(vp)])
+        voice_full = tmp / "voice_full.wav"
+        n_aud = len(voice_paths)
+        concat_filter = "".join(f"[{i}:a]" for i in range(n_aud)) + f"concat=n={n_aud}:v=0:a=1[aout]"
         subprocess.run(
-            ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_aud), "-c", "copy", str(voice_full)],
+            ["ffmpeg", "-y", *aud_inputs, "-filter_complex", concat_filter, "-map", "[aout]", str(voice_full)],
             check=True,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
