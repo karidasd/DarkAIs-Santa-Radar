@@ -1,0 +1,49 @@
+name: Build Santa Radar Promo Videos
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "video/**"
+      - ".github/workflows/build-video.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-video:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install FFmpeg, Fonts & Python Dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+          pip install numpy pillow edge-tts playwright
+          playwright install chromium
+
+      - name: Generate Dynamic Quant + Santa Gifts Videos (16:9 & 9:16)
+        run: python video/generate_video.py --format both
+
+      - name: Upload Video Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: darkais-santa-radar-videos
+          path: |
+            docs/santa-youtube.mp4
+            docs/santa-short.mp4
+
+      - name: Commit Rendered Videos to docs/
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/santa-youtube.mp4 docs/santa-short.mp4
+          git diff --cached --quiet || git commit -m "chore(video): render dynamic Santa Radar YouTube & Shorts promos"
+          git push
